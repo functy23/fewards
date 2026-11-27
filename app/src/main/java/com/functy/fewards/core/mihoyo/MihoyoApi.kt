@@ -28,13 +28,30 @@ class MihoyoApi(private val client: OkHttpClient) {
     suspend fun postJson(url: String, body: String, headers: Map<String, String>, params: Map<String, String> = emptyMap()): JSONObject =
         requestJson("POST", url, body, headers, params)
 
+    data class JsonResponse(val body: JSONObject, val setCookies: List<String>)
+
+    suspend fun postJsonWithCookies(
+        url: String,
+        body: String,
+        headers: Map<String, String>,
+        params: Map<String, String> = emptyMap(),
+    ): JsonResponse = requestJsonResponse("POST", url, body, headers, params)
+
     private suspend fun requestJson(
         method: String,
         url: String,
         body: String?,
         headers: Map<String, String>,
         params: Map<String, String>,
-    ): JSONObject = withContext(Dispatchers.IO) {
+    ): JSONObject = requestJsonResponse(method, url, body, headers, params).body
+
+    private suspend fun requestJsonResponse(
+        method: String,
+        url: String,
+        body: String?,
+        headers: Map<String, String>,
+        params: Map<String, String>,
+    ): JsonResponse = withContext(Dispatchers.IO) {
         val fullUrl = if (params.isEmpty()) url else buildString {
             append(url)
             append(if (url.contains('?')) '&' else '?')
@@ -50,7 +67,10 @@ class MihoyoApi(private val client: OkHttpClient) {
         }
         client.newCall(builder.build()).execute().use { resp ->
             val text = resp.body?.string() ?: "{}"
-            runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+            JsonResponse(
+                body = runCatching { JSONObject(text) }.getOrElse { JSONObject() },
+                setCookies = resp.headers("Set-Cookie"),
+            )
         }
     }
 
@@ -67,9 +87,97 @@ class MihoyoApi(private val client: OkHttpClient) {
             return m?.groupValues?.get(1) ?: ""
         }
 
+        private val CREDENTIAL_COOKIE_NAMES = listOf(
+            "ltoken_v2", "ltoken", "ltuid_v2", "ltuid", "ltmid_v2", "ltmid",
+            "stoken_v2", "stoken", "stuid", "mid", "cookie_token_v2", "cookie_token",
+            "account_id_v2", "account_mid_v2", "account_id", "login_ticket", "login_uid",
+        )
+
+        /** 解析 `name=value` 形式的 Cookie 串；值里允许出现 `=`。 */
+        fun parseCookieHeader(cookie: String): Map<String, String> {
+            if (cookie.isEmpty()) return emptyMap()
+            val out = LinkedHashMap<String, String>()
+            cookie.split(';').forEach { part ->
+                val index = part.indexOf('=')
+                if (index <= 0) return@forEach
+                val name = part.substring(0, index).trim()
+                val value = part.substring(index + 1).trim()
+                if (name.isNotEmpty() && value.isNotEmpty()) out[name] = value
+            }
+            return out
+        }
+
+        /** 解析响应里的 Set-Cookie 行；只取第一段，丢掉 Path/Domain 等属性。 */
+        fun parseSetCookie(lines: List<String>): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            lines.forEach { line ->
+                val head = line.substringBefore(';')
+                val index = head.indexOf('=')
+                if (index <= 0) return@forEach
+                val name = head.substring(0, index).trim()
+                val value = head.substring(index + 1).trim()
+                if (name.isNotEmpty() && value.isNotEmpty()) out[name] = value
+            }
+            return out
+        }
+
+        fun credentialCookies(cookies: Map<String, String>): Map<String, String> =
+            LinkedHashMap<String, String>().apply {
+                CREDENTIAL_COOKIE_NAMES.forEach { name ->
+                    cookies[name]?.takeIf { it.isNotEmpty() }?.let { put(name, it) }
+                }
+            }
+
+        fun cookieHeader(cookies: Map<String, String>): String =
+            cookies.entries
+                .filter { it.value.isNotEmpty() }
+                .joinToString("; ") { "${it.key}=${it.value}" }
+
+        fun mergeCookieHeaders(base: String, extra: String): String {
+            val merged = LinkedHashMap<String, String>()
+            merged.putAll(parseCookieHeader(base))
+            parseCookieHeader(extra).forEach { (name, value) ->
+                if (value.isNotEmpty()) merged[name] = value
+            }
+            return cookieHeader(merged)
+        }
+
+        fun hasLToken(cookie: String): Boolean =
+            cookieValue(cookie, "ltoken_v2").isNotEmpty() ||
+                cookieValue(cookie, "ltoken").isNotEmpty()
+
+        fun hasCookieToken(cookie: String): Boolean =
+            cookieValue(cookie, "cookie_token_v2").isNotEmpty() ||
+                cookieValue(cookie, "cookie_token").isNotEmpty()
+
+        fun hasWebSession(cookie: String): Boolean = hasLToken(cookie) || hasCookieToken(cookie)
+
+        /** 官方 App 会把 V2 token/id 同步成同值的 V1 名，新旧接口都能读。 */
+        fun syncCookieAliases(cookies: MutableMap<String, String>) {
+            listOf(
+                "ltoken_v2" to "ltoken",
+                "ltuid_v2" to "ltuid",
+                "account_id_v2" to "account_id",
+                "cookie_token_v2" to "cookie_token",
+            ).forEach { (v2, v1) ->
+                cookies[v2]?.takeIf { it.isNotEmpty() }?.let { cookies[v1] = it }
+            }
+        }
+
+        /** 补齐 V1/V2 别名后再拼回 Cookie 头；不丢弃原始字段。 */
+        fun normalizedCookie(cookie: String): String {
+            if (cookie.isEmpty()) return cookie
+            val map = LinkedHashMap<String, String>()
+            map.putAll(parseCookieHeader(cookie))
+            ensureIdentityCookies(map, guessUid(cookie), guessMid(cookie))
+            syncCookieAliases(map)
+            return cookieHeader(map)
+        }
+
         fun guessUid(cookie: String): String = cookieValue(cookie, "account_id")
             .ifEmpty { cookieValue(cookie, "account_id_v2") }
             .ifEmpty { cookieValue(cookie, "ltuid") }
+            .ifEmpty { cookieValue(cookie, "ltuid_v2") }
             .ifEmpty { cookieValue(cookie, "login_uid") }
             .ifEmpty { cookieValue(cookie, "stuid") }
 
@@ -86,12 +194,19 @@ class MihoyoApi(private val client: OkHttpClient) {
                 "v2 stoken 需要 mid，请重新扫码登录"
             }
             return buildString {
-                append("stuid=$uid;stoken=${account.stoken}")
+                append("stuid=$uid")
+                if (account.stoken.isNotEmpty()) append(";stoken=${account.stoken}")
                 if (mid.isNotEmpty()) append(";mid=$mid")
             }
         }
 
-        fun webCookie(account: AccountRepository.MihoyoAccount): String = account.cookie
+        fun webCookie(account: AccountRepository.MihoyoAccount): String = normalizedCookie(account.cookie)
+
+        /** App 端接口可用的 Cookie：优先网页登录拿到的 ltoken/cookie_token，其次才是 stoken。 */
+        fun appCookie(account: AccountRepository.MihoyoAccount): String {
+            if (hasWebSession(account.cookie)) return normalizedCookie(account.cookie)
+            return runCatching { normalizedCookie(stokenCookie(account)) }.getOrDefault("")
+        }
 
         /** 组装 fetchWebCookie 的 web cookie 串；cookieToken/ltoken 为空则省略对应字段。 */
         fun buildFetchedWebCookie(
@@ -106,20 +221,89 @@ class MihoyoApi(private val client: OkHttpClient) {
             append("ltmid_v2=$mid; ltuid=$stuid; ltuid_v2=$stuid; login_uid=$stuid")
         }
 
-        /** 判断粘贴的 cookie 是否可用（含 stoken + mid 或 stoken v0）。 */
+        /** 判断粘贴的 cookie 是否可用：至少要有 uid，以及 stoken 或 ltoken/cookie_token。 */
         fun parseCookie(cookie: String): AccountRepository.MihoyoAccount? {
             val stoken = cookieValue(cookie, "stoken")
             val uid = guessUid(cookie)
             val mid = guessMid(cookie)
-            if (stoken.isEmpty() || uid.isEmpty()) return null
+            if (uid.isEmpty() || (stoken.isEmpty() && !hasWebSession(cookie))) return null
             return AccountRepository.MihoyoAccount(
-                id = "mhy_${System.currentTimeMillis()}",
+                id = "mhy_${mid.ifEmpty { uid }}",
                 nickname = "账号$uid",
                 stoken = stoken,
                 stuid = uid,
                 mid = mid,
-                cookie = cookie,
+                cookie = normalizedCookie(cookie),
             )
+        }
+
+        /**
+         * 从扫码确认响应里提取网页登录凭据。
+         *
+         * 网页通道把 ltoken_v2 / cookie_token_v2 放在 Set-Cookie；App 通道放在
+         * `data.tokens`。两种都收，并补齐 V1/V2 的 uid / mid 别名。
+         */
+        fun extractQrCredentials(json: JSONObject, setCookies: List<String>): Map<String, String> {
+            val cookies = LinkedHashMap<String, String>()
+            cookies.putAll(parseSetCookie(setCookies))
+            val data = json.optJSONObject("data") ?: JSONObject()
+            data.optJSONArray("tokens")?.let { tokens ->
+                for (i in 0 until tokens.length()) {
+                    (tokens.opt(i) as? JSONObject)?.let { storeQrToken(cookies, it) }
+                }
+            }
+            data.optJSONObject("token")?.let { storeQrToken(cookies, it) }
+            data.optJSONArray("cookies")?.let { inline ->
+                for (i in 0 until inline.length()) {
+                    when (val item = inline.opt(i)) {
+                        is String -> cookies.putAll(parseCookieHeader(item))
+                        is JSONObject -> storeQrToken(cookies, item)
+                    }
+                }
+            }
+            data.optString("cookie").takeIf { it.isNotEmpty() }?.let {
+                cookies.putAll(parseCookieHeader(it))
+            }
+            val userInfo = data.optJSONObject("user_info") ?: JSONObject()
+            ensureIdentityCookies(cookies, userInfo.optString("aid"), userInfo.optString("mid"))
+            syncCookieAliases(cookies)
+            return credentialCookies(cookies)
+        }
+
+        private fun storeQrToken(cookies: MutableMap<String, String>, token: JSONObject) {
+            val value = token.optString("token")
+            if (value.isEmpty()) return
+            val type = if (token.has("token_type")) {
+                token.optInt("token_type")
+            } else {
+                when (token.optString("name")) {
+                    "stoken" -> 1
+                    "ltoken" -> 2
+                    "cookie_token" -> 4
+                    else -> -1
+                }
+            }
+            val name = when (type) {
+                1 -> "stoken"
+                2 -> "ltoken"
+                4 -> "cookie_token"
+                else -> return
+            }
+            val key = if (value.startsWith("v2_")) "${name}_v2" else name
+            cookies[key] = value
+        }
+
+        fun ensureIdentityCookies(cookies: MutableMap<String, String>, aid: String, mid: String) {
+            if (aid.isNotEmpty()) {
+                listOf("ltuid", "ltuid_v2", "account_id", "account_id_v2", "stuid").forEach { name ->
+                    if (cookies[name].isNullOrEmpty()) cookies[name] = aid
+                }
+            }
+            if (mid.isNotEmpty()) {
+                listOf("mid", "ltmid_v2", "account_mid_v2").forEach { name ->
+                    if (cookies[name].isNullOrEmpty()) cookies[name] = mid
+                }
+            }
         }
     }
 
@@ -154,9 +338,23 @@ class MihoyoApi(private val client: OkHttpClient) {
 
     // ==================== 扫码登录 ====================
 
-    data class QrSession(val url: String, val ticket: String, val deviceId: String, val deviceFp: String)
+    enum class QrFlow { WEB, APP }
 
-    data class QrResult(val stoken: String, val stuid: String, val mid: String, val nickname: String)
+    data class QrSession(
+        val url: String,
+        val ticket: String,
+        val deviceId: String,
+        val deviceFp: String,
+        val flow: QrFlow = QrFlow.WEB,
+    )
+
+    data class QrResult(
+        val stoken: String,
+        val stuid: String,
+        val mid: String,
+        val nickname: String,
+        val cookie: String,
+    )
 
     private fun qrHeaders(deviceId: String, deviceFp: String, body: String): Map<String, String> = mapOf(
         "User-Agent" to DsSign.PASSPORT_APP_UA,
@@ -176,20 +374,39 @@ class MihoyoApi(private val client: OkHttpClient) {
         "Content-Type" to "application/json; charset=UTF-8",
     )
 
-    /** 生成二维码登录会话。返回二维码内容 URL（供用户用米游社 App 扫）。 */
-    suspend fun createQrLogin(): QrSession {
+    /**
+     * 网页通道的 passport 头。米游社自 2026-11 起只在网页扫码确认时直接下发
+     * ltoken_v2 / cookie_token_v2，App 通道的 SToken 已换不出签到凭据。
+     */
+    private fun webQrHeaders(deviceId: String): Map<String, String> = mapOf(
+        "User-Agent" to DsSign.DEFAULT_MOBILE_UA,
+        "Accept" to "application/json, text/plain, */*",
+        "Accept-Language" to "zh-CN,zh;q=0.9,en;q=0.8",
+        "Content-Type" to "application/json",
+        "x-rpc-app_id" to DsSign.PASSPORT_APP_ID,
+        "x-rpc-client_type" to "4",
+        "x-rpc-device_id" to deviceId,
+        "x-rpc-app_version" to DsSign.BBS_VERSION,
+        "x-rpc-channel" to "miyousheluodi",
+        "x-rpc-sys_version" to "12",
+    )
+
+    /** 生成二维码登录会话。默认走网页通道，直接拿签到凭据。 */
+    suspend fun createQrLogin(flow: QrFlow = QrFlow.WEB): QrSession {
         val deviceId = DsSign.randomDeviceId()
         val deviceFp = DsSign.deviceFp(deviceId)
         val body = "{}"
-        val data = postJson(MihoyoConstants.QRCODE_FETCH_URL, body, qrHeaders(deviceId, deviceFp, body))
+        val url = if (flow == QrFlow.WEB) MihoyoConstants.WEB_QRCODE_FETCH_URL else MihoyoConstants.QRCODE_FETCH_URL
+        val headers = if (flow == QrFlow.WEB) webQrHeaders(deviceId) else qrHeaders(deviceId, deviceFp, body)
+        val data = postJson(url, body, headers)
         if (data.optInt("retcode", -1) != 0) {
             throw RuntimeException("生成二维码失败: retcode=${data.optInt("retcode")} ${data.optString("message")}")
         }
         val d = data.optJSONObject("data") ?: JSONObject()
-        val url = d.optString("url")
+        val qrUrl = d.optString("url")
         val ticket = d.optString("ticket")
-        if (url.isEmpty() || ticket.isEmpty()) throw RuntimeException("二维码接口未返回 url/ticket")
-        return QrSession(url, ticket, deviceId, deviceFp)
+        if (qrUrl.isEmpty() || ticket.isEmpty()) throw RuntimeException("二维码接口未返回 url/ticket")
+        return QrSession(qrUrl, ticket, deviceId, deviceFp, flow)
     }
 
     sealed class QrStatus {
@@ -202,42 +419,63 @@ class MihoyoApi(private val client: OkHttpClient) {
     /** 查询一次二维码状态。 */
     suspend fun queryQrLogin(session: QrSession): QrStatus {
         val body = JSONObject().put("ticket", session.ticket).toString()
-        val data = postJson(MihoyoConstants.QRCODE_QUERY_URL, body, qrHeaders(session.deviceId, session.deviceFp, body))
-        if (data.optInt("retcode", -1) != 0) {
-            throw RuntimeException("查询二维码状态失败: retcode=${data.optInt("retcode")} ${data.optString("message")}")
+        val url = if (session.flow == QrFlow.WEB) {
+            MihoyoConstants.WEB_QRCODE_QUERY_URL
+        } else {
+            MihoyoConstants.QRCODE_QUERY_URL
+        }
+        val headers = if (session.flow == QrFlow.WEB) {
+            webQrHeaders(session.deviceId)
+        } else {
+            qrHeaders(session.deviceId, session.deviceFp, body)
+        }
+        val response = postJsonWithCookies(
+            url,
+            body,
+            headers,
+            params = if (session.flow == QrFlow.WEB) mapOf("ticket" to session.ticket) else emptyMap(),
+        )
+        val data = response.body
+        val retcode = data.optInt("retcode", -1)
+        if (retcode == MihoyoConstants.RET_QR_EXPIRED || retcode == MihoyoConstants.RET_QR_CANCELLED) {
+            return QrStatus.Expired
+        }
+        if (retcode != 0) {
+            throw RuntimeException("查询二维码状态失败: retcode=$retcode ${data.optString("message")}")
         }
         val d = data.optJSONObject("data") ?: JSONObject()
-        return when (d.optString("status")) {
-            "Scanned" -> QrStatus.Scanned
-            "Confirmed" -> {
+        return when (d.optString("status").lowercase()) {
+            "scanned", "scannedwaitingconfirmation" -> QrStatus.Scanned
+            "confirmed" -> {
                 val userInfo = d.optJSONObject("user_info") ?: JSONObject()
-                val tokens = d.optJSONArray("tokens")
-                var stoken = ""
-                if (tokens != null) {
-                    for (i in 0 until tokens.length()) {
-                        val t = tokens.getJSONObject(i)
-                        // token_type==1 → stoken v2
-                        if (t.optInt("token_type") == 1) {
-                            stoken = t.optString("token")
-                            break
-                        }
-                    }
-                }
-                val mid = userInfo.optString("mid")
-                val aid = userInfo.optString("aid")
-                if (stoken.isEmpty() || mid.isEmpty() || aid.isEmpty()) {
-                    throw RuntimeException("扫码结果缺少 stoken/mid/aid")
+                val cookies = extractQrCredentials(data, response.setCookies)
+                val cookie = cookieHeader(cookies)
+                val stoken = cookies["stoken_v2"].orEmpty().ifEmpty { cookies["stoken"].orEmpty() }
+                val mid = cookies["account_mid_v2"].orEmpty()
+                    .ifEmpty { cookies["ltmid_v2"].orEmpty() }
+                    .ifEmpty { cookies["mid"].orEmpty() }
+                    .ifEmpty { userInfo.optString("mid") }
+                val aid = cookies["account_id_v2"].orEmpty()
+                    .ifEmpty { cookies["account_id"].orEmpty() }
+                    .ifEmpty { cookies["ltuid_v2"].orEmpty() }
+                    .ifEmpty { cookies["ltuid"].orEmpty() }
+                    .ifEmpty { userInfo.optString("aid") }
+                if (cookie.isEmpty() || mid.isEmpty() || aid.isEmpty()) {
+                    throw RuntimeException("扫码结果缺少登录凭据，请重试")
                 }
                 QrStatus.Confirmed(
                     QrResult(
                         stoken = stoken,
                         stuid = aid,
                         mid = mid,
-                        nickname = userInfo.optString("nickname").ifEmpty { "账号$aid" },
+                        nickname = userInfo.optString("nickname")
+                            .ifEmpty { userInfo.optString("account_name") }
+                            .ifEmpty { "账号$aid" },
+                        cookie = cookie,
                     )
                 )
             }
-            "Expired" -> QrStatus.Expired
+            "expired" -> QrStatus.Expired
             else -> QrStatus.Waiting
         }
     }
@@ -263,8 +501,12 @@ class MihoyoApi(private val client: OkHttpClient) {
     }
 
     /**
-     * 由 stoken 换取完整 web cookie（ltoken + cookie_token），与电脑端实测脚本逐字同源。
-     * 扫码登录后必须调用，否则 luna 等接口会报「请登录后重试」。
+     * 由 stoken 换取完整 web cookie（ltoken + cookie_token）。
+     *
+     * 米游社自 2026-11 起对 App 通道的 SToken 停用了这两个换票接口
+     * （getCookieAccountInfoBySToken → -464，getLTokenBySToken → 1002）；
+     * 这里只作为老账号的兼容路径，换不到任何 token 时返回 null，绝不能拿
+     * 空字段的 cookie 覆盖账号里已有的登录态。
      */
     suspend fun fetchWebCookie(
         stoken: String,
@@ -283,7 +525,7 @@ class MihoyoApi(private val client: OkHttpClient) {
                 "referer" to "https://webstatic.mihoyo.com",
                 "x-rpc-device_id" to deviceId,
                 "x-rpc-device_fp" to deviceFp,
-                "cookie" to "mid=$mid;stoken=$stoken",
+                "cookie" to "stuid=$stuid;mid=$mid;stoken=$stoken",
                 "DS" to DsSign.dsX4(query = "stoken=$stoken"),
             )
             val ltokenResp = getJson(
@@ -297,11 +539,12 @@ class MihoyoApi(private val client: OkHttpClient) {
             val cookieTokenHeaders = ltokenHeaders + mapOf("x-rpc-client_type" to "2")
             val cookieTokenResp = getJson(
                 MihoyoConstants.COOKIE_TOKEN_BY_STOKEN_URL, cookieTokenHeaders,
-                params = mapOf("stoken" to stoken)
+                params = mapOf("stoken" to stoken, "uid" to stuid)
             )
             val cookieToken = if (cookieTokenResp.optInt("retcode") == 0)
                 cookieTokenResp.optJSONObject("data")?.optString("cookie_token").orEmpty() else ""
 
+            if (ltoken.isEmpty() && cookieToken.isEmpty()) return@runCatching null
             buildFetchedWebCookie(
                 stuid = stuid,
                 mid = mid,
@@ -313,7 +556,7 @@ class MihoyoApi(private val client: OkHttpClient) {
 
     data class UserInfo(val nickname: String, val avatarUrl: String)
 
-    /** 获取米游社账号昵称与头像（getUserFullInfo，app 通道 DS）。 */
+    /** 获取米游社账号昵称与头像（getUserFullInfo，App 通道 stoken）。 */
     suspend fun fetchUserInfo(
         stoken: String,
         stuid: String,
@@ -352,6 +595,46 @@ class MihoyoApi(private val client: OkHttpClient) {
         }.getOrNull()
     }
 
+    /** 用网页登录 Cookie 获取昵称与头像；网页扫码账号没有 stoken。 */
+    suspend fun fetchUserInfoByCookie(
+        cookie: String,
+        uid: String,
+        deviceId: String,
+        deviceFp: String,
+    ): UserInfo? = withContext(Dispatchers.IO) {
+        runCatching {
+            val query = if (uid.isEmpty()) "" else "uid=$uid"
+            val headers = mapOf(
+                "Accept" to "application/json, text/plain, */*",
+                "Accept-Language" to "zh-CN,zh;q=0.9,en;q=0.8",
+                "DS" to DsSign.dsX6(query = query),
+                "Cookie" to normalizedCookie(cookie),
+                "x-rpc-client_type" to "2",
+                "x-rpc-app_version" to DsSign.BBS_VERSION,
+                "x-rpc-sys_version" to "12",
+                "x-rpc-channel" to "miyousheluodi",
+                "x-rpc-device_id" to deviceId,
+                "x-rpc-device_fp" to deviceFp,
+                "Referer" to "https://app.mihoyo.com",
+                "User-Agent" to "okhttp/4.9.3",
+            )
+            val resp = getJson(
+                "https://bbs-api.miyoushe.com/user/api/getUserFullInfo",
+                headers,
+                params = if (uid.isEmpty()) emptyMap() else mapOf("uid" to uid),
+            )
+            if (resp.optInt("retcode") == 0) {
+                val data = resp.optJSONObject("data")
+                val ui = data?.optJSONObject("user_info")
+                    ?: data?.optJSONObject("user")?.optJSONObject("user_info")
+                UserInfo(
+                    nickname = ui?.optString("nickname").orEmpty(),
+                    avatarUrl = ui?.optString("avatar_url").orEmpty(),
+                )
+            } else null
+        }.getOrNull()
+    }
+
     /** stoken 验证 + 换 web cookie（老接口）。retcode==0 即有效。 */
     suspend fun validateStoken(account: AccountRepository.MihoyoAccount): Boolean {
         val cookie = runCatching { stokenCookie(account) }.getOrNull() ?: return false
@@ -363,5 +646,18 @@ class MihoyoApi(private val client: OkHttpClient) {
             )
         )
         return data.optInt("retcode", -1) == 0
+    }
+
+    /** 登录态校验：优先 stoken，失败或没有 stoken 时用网页 Cookie 查一次资料。 */
+    suspend fun validateSession(account: AccountRepository.MihoyoAccount): Boolean {
+        if (account.stoken.isNotEmpty() && validateStoken(account)) return true
+        if (!hasWebSession(account.cookie)) return false
+        val deviceId = DsSign.deviceId(account.stoken + account.stuid)
+        return fetchUserInfoByCookie(
+            cookie = account.cookie,
+            uid = account.stuid,
+            deviceId = deviceId,
+            deviceFp = DsSign.deviceFp(deviceId),
+        ) != null
     }
 }

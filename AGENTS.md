@@ -141,10 +141,11 @@ app/src/test/java/com/functy/fewards/
 
 - 实际签到游戏冻在 `MihoyoConstants.SIGN_GAME_KEYS` = `genshin, starrail, zzz`。`GAMES` 全表仍留六套 act_id，**引擎不要按表全签**。改默认目标必须同步 `MihoyoConstantsContractTest.signTargetsStayOnDefaultThreeGamesAndTwoForums`。
 - 社区签到分区冻在 `BBS_SIGN_FORUM_GIDS` = `5, 2`（大别野、原神）。看帖用第一个分区。
-- 已签 / `can_get_points == 0` / 文案含「已签」「已完成」→ **成功**，不是失败。retcode：`0` 成功，`-5003` 已签，`-100` cookie 过期（刷 cookie_token 再试一次），`1034` 验证码（默认跳过并记日志；策略 1 才走打码 POST `{gt, challenge}` → `{validate}`）。
-- 换 cookie **只用** `getCookieAccountInfoBySToken`。不要用 `ma-cn-session getTokenBySToken`（非官方设备 -5300）。
+- 已签 / `can_get_points == 0` / 文案含「已签」「已完成」→ **成功**，不是失败。retcode：`0` 成功，`-5003` 已签，`-100/-111/10001/10010` 登录失效（有 stoken 的老账号才尝试刷 cookie_token 一次；网页扫码账号直接提示重新扫码），`1034` 验证码（默认跳过并记日志；策略 1 才走打码 POST `{gt, challenge}` → `{validate}`）。
+- 扫码登录默认走**网页通道**：`POST https://passport-api.miyoushe.com/account/ma-cn-passport/web/createQRLogin`，返回的二维码 URL 带 `token_types=4`；轮询 `.../web/queryQRLoginStatus`，确认后从响应 `Set-Cookie` 直接取 `ltoken_v2` / `cookie_token_v2`（也兼容 `data.tokens` / `data.cookies` 内联凭据），并补齐 `ltuid/account_id/stuid/mid/ltmid_v2` 等 V1/V2 别名。角色接口必须带 `ltoken`，只有 `cookie_token` 不够。
+- **不要用 App 通道 SToken 换签到凭据**：米游社自 2026-11 起 `getCookieAccountInfoBySToken` 返回 `-464`、`getLTokenBySToken` 返回 `1002`，SToken 本身仍可能有效，只是换票接口停用。`refreshCookieToken` / `fetchWebCookie` 只作老账号兼容，换不到任何 token 时必须返回 null，禁止拿空字段 Cookie 覆盖已有登录态。不要用 `ma-cn-session getTokenBySToken`。
 - Web cookie 组装走 `MihoyoApi.buildFetchedWebCookie`。`cookie_token=$cookie_token` 这种字面量插值是已修过的 bug，单测钉了。不要再写成 `${'$'}cookie_token`。
-- 头像/昵称：凭据可用后立刻 `MihoyoProfileHydrator`（扫码、Cookie 导入、配置导入、账号页 refresh）。不要拖到点「开始执行」。拉取中账号列表用加载圈占位。`TaskRunner` 里仍保留缺 cookie_token / 缺头像时的补全，当作兜底。
+- 头像/昵称：凭据可用后立刻 `MihoyoProfileHydrator`（扫码、Cookie 导入、配置导入、账号页 refresh）。不要拖到点「开始执行」。拉取中账号列表用加载圈占位。网页扫码账号没有 stoken，资料走 `getUserFullInfo?uid=` + 网页 Cookie；`TaskRunner` 里仍保留缺 ltoken / 缺头像时的补全，当作兜底。
 
 ## WorkBuddy
 
@@ -255,7 +256,7 @@ app/src/test/java/com/functy/fewards/
 
 `./gradlew :app:testDebugUnitTest`，CI：`.github/workflows/test.yml`。
 
-改了下面这些必须有/更新 JVM 测试：DS 签名、cookie 解析与 `buildFetchedWebCookie`、米游社已签判定、WorkBuddy `interpretDailyCheckin`、WorkBuddy 扫码协议（`WorkBuddyLoginTest`：信封 code 优先、11217 视为等待、驼峰字段、缺 uid 未就绪、缺 code 不算成功）、
+改了下面这些必须有/更新 JVM 测试：DS 签名、cookie 解析与 `buildFetchedWebCookie`、网页扫码 `Set-Cookie` / 内联 token 解析、`hasLToken` / `appCookie`、米游社已签判定、WorkBuddy `interpretDailyCheckin`、WorkBuddy 扫码协议（`WorkBuddyLoginTest`：信封 code 优先、11217 视为等待、驼峰字段、缺 uid 未就绪、缺 code 不算成功）、
 WorkBuddy 自动续期（`WorkBuddyAuthTest`：提前量判定、刷新信封、12153 终态、X-Refresh-Token 只出现在刷新端点）、
 WorkBuddy 凭据文本（`WorkBuddyCredentialTest`：复制格式、单行折叠、AcessToken 拼写容错、JSON、裸 JWT、只贴 RT）、`ConfigTransferParser`、`SIGN_GAME_KEYS` / act_id / 域名。头像 hydrator 的「要不要拉」用 `MihoyoProfileHydratorTest` 钉，JWT 的 uid/exp 用 `WorkBuddyLabelTest` 钉。
 

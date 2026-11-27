@@ -61,17 +61,21 @@ object ConfigTransferParser {
 
     private fun parseJsonObject(root: JSONObject, original: String): Parsed {
         if (root.optString("_format") == FORMAT) return parseBundle(root)
-        if (original.contains("stoken") && original.contains("=")) return parseBareCookie(original)
+        if (looksLikeMihoyoCookie(original)) return parseBareCookie(original)
         if (original.trim().startsWith("eyJ")) return parseBareJwt(original)
         return Parsed(errors = listOf("无法识别的配置格式"), recognized = false)
     }
 
     private fun fallbackPlain(text: String, jsonError: String?): Parsed {
-        if (text.contains("stoken") && text.contains("=")) return parseBareCookie(text)
+        if (looksLikeMihoyoCookie(text)) return parseBareCookie(text)
         if (text.startsWith("eyJ")) return parseBareJwt(text)
         val reason = jsonError?.let { "解析失败: $it" } ?: "无法识别的配置格式"
         return Parsed(errors = listOf(reason), recognized = false)
     }
+
+    private fun looksLikeMihoyoCookie(text: String): Boolean =
+        text.contains('=') &&
+            (text.contains("stoken") || text.contains("ltoken") || text.contains("cookie_token"))
 
     private fun parseBundle(root: JSONObject): Parsed {
         val errors = mutableListOf<String>()
@@ -82,8 +86,9 @@ object ConfigTransferParser {
             val o = mhyArr.getJSONObject(i)
             val stoken = o.optString("stoken")
             val stuid = o.optString("stuid")
-            if (stoken.isEmpty() || stuid.isEmpty()) {
-                errors.add("米游社账号 #$i 缺少 stoken/stuid，跳过")
+            val cookie = o.optString("cookie")
+            if (stuid.isEmpty() || (stoken.isEmpty() && !MihoyoApi.hasWebSession(cookie))) {
+                errors.add("米游社账号 #$i 缺少 stoken 或网页 ltoken/cookie_token，跳过")
                 continue
             }
             val mid = o.optString("mid")
@@ -94,7 +99,7 @@ object ConfigTransferParser {
                     stoken = stoken,
                     stuid = stuid,
                     mid = mid,
-                    cookie = o.optString("cookie"),
+                    cookie = cookie,
                 )
             )
         }

@@ -81,6 +81,36 @@ class ConfigTransferParserTest {
     }
 
     @Test
+    fun bareWebCookieWithoutStokenIsAccepted() {
+        val parsed = ConfigTransferParser.parse(
+            "ltuid=10001; ltoken_v2=v2_lt; cookie_token_v2=v2_ct; ltmid_v2=xyz"
+        )
+        assertEquals(1, parsed.mihoyos.size)
+        assertEquals("10001", parsed.mihoyos[0].stuid)
+        assertEquals("", parsed.mihoyos[0].stoken)
+        assertTrue(parsed.mihoyos[0].cookie.contains("ltoken_v2=v2_lt"))
+    }
+
+    @Test
+    fun bundleAcceptsMihoyoWebCookieWithoutStoken() {
+        val json = """
+            {
+              "_format": "fewards-config",
+              "mihoyos": [{
+                "id": "mhy_xyz",
+                "stuid": "10001",
+                "mid": "xyz",
+                "cookie": "ltuid=10001; ltoken_v2=v2_lt; cookie_token_v2=v2_ct; ltmid_v2=xyz"
+              }]
+            }
+        """.trimIndent()
+        val parsed = ConfigTransferParser.parse(json)
+        assertEquals(1, parsed.mihoyos.size)
+        assertEquals("mhy_xyz", parsed.mihoyos[0].id)
+        assertTrue(parsed.errors.isEmpty())
+    }
+
+    @Test
     fun bareJwtStartsWithEyJ() {
         val parsed = ConfigTransferParser.parse("eyJhbGciOiJub25lIn0.e30.sig")
         assertEquals(1, parsed.workbuddies.size)

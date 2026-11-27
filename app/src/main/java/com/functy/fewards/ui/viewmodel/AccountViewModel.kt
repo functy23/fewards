@@ -121,12 +121,15 @@ class AccountViewModel : ViewModel() {
                     stoken = result.stoken,
                     stuid = result.stuid,
                     mid = result.mid,
-                    cookie = "account_id=${result.stuid}; account_id_v2=${result.stuid}; account_mid_v2=${result.mid}; ltoken=; luid=${result.stuid}; ltmid_v2=${result.mid}; stuid=${result.stuid}; stoken=${result.stoken}; mid=${result.mid}",
+                    cookie = result.cookie,
                 )
-                // 验证 stoken（老接口）
-                val valid = api.validateStoken(account)
+                if (!MihoyoApi.hasLToken(account.cookie)) {
+                    throw RuntimeException("扫码结果未包含 ltoken，请重试")
+                }
+                // 网页 Cookie 优先；老 stoken 账号会回落到换票接口。
+                val valid = api.validateSession(account)
                 if (!valid) {
-                    AppLog.w("MHY", "stoken 验证失败，仍已保存（可能需要稍后重试）")
+                    AppLog.w("MHY", "登录态验证未通过，仍已保存（可能需要稍后重试）")
                 }
                 accounts.addMihoyoAccount(account)
                 AppLog.i("MHY", "账号 ${result.nickname} 扫码登录成功")
@@ -158,9 +161,9 @@ class AccountViewModel : ViewModel() {
             return false
         }
         viewModelScope.launch {
-            val valid = api.validateStoken(account)
+            val valid = api.validateSession(account)
             if (!valid) {
-                AppLog.w("MHY", "stoken 验证未通过，仍已保存")
+                AppLog.w("MHY", "登录态验证未通过，仍已保存")
             }
             accounts.addMihoyoAccount(account)
             AppLog.i("MHY", "账号 ${account.nickname} Cookie 导入成功")

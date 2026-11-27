@@ -178,7 +178,7 @@ object TaskRunner {
                     val healed = list.map { acc ->
                         val fixed = if (
                             MihoyoProfileHydrator.needsHydration(acc) ||
-                            !acc.cookie.contains("cookie_token")
+                            !MihoyoApi.hasLToken(acc.cookie)
                         ) {
                             MihoyoProfileHydrator.hydrate(api, acc)
                         } else {

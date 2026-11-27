@@ -9,6 +9,7 @@ object MihoyoConstants {
     const val TAKUMI_API = "https://api-takumi.mihoyo.com"
     const val BBS_API = "https://bbs-api.miyoushe.com"
     const val PASSPORT_API = "https://passport-api.mihoyo.com"
+    const val PASSPORT_WEB_API = "https://passport-api.miyoushe.com"
     const val ZZZ_ACT_API = "https://act-nap-api.mihoyo.com"
 
     const val ACCOUNT_ROLES_URL = "$TAKUMI_API/binding/api/getUserGameRolesByCookie"
@@ -36,6 +37,8 @@ object MihoyoConstants {
 
     const val QRCODE_FETCH_URL = "$PASSPORT_API/account/ma-cn-passport/app/createQRLogin"
     const val QRCODE_QUERY_URL = "$PASSPORT_API/account/ma-cn-passport/app/queryQRLoginStatus"
+    const val WEB_QRCODE_FETCH_URL = "$PASSPORT_WEB_API/account/ma-cn-passport/web/createQRLogin"
+    const val WEB_QRCODE_QUERY_URL = "$PASSPORT_WEB_API/account/ma-cn-passport/web/queryQRLoginStatus"
 
     // 六游戏常量表（MiyoQian 原值）
     data class Game(
@@ -111,6 +114,17 @@ object MihoyoConstants {
     const val RET_COOKIE_EXPIRED = -100
     const val RET_ALREADY_SIGNED = -5003
     const val RET_CAPTCHA = 1034
+    const val RET_QR_EXPIRED = -3501
+    const val RET_QR_CANCELLED = -3505
+
+    /** 服务端表示登录态已失效的 retcode；要重新扫码，不能当普通业务失败。 */
+    val LOGIN_EXPIRED_RETCODES = setOf(-100, -111, 10001, 10010)
+
+    /** 会话有效，但该账号在这个游戏没有绑定角色。 */
+    val NOT_BOUND_RETCODES = setOf(-1002, 1016)
+
+    /** 米游社已停用 App 通道 SToken 换取签到凭据的返回码。 */
+    val STOKEN_EXCHANGE_RETIRED_RETCODES = setOf(-464, -5300, 1002)
 
     const val STOKEN_COOKIE_URL = "https://api-takumi.mihoyo.com/auth/api/getCookieAccountInfoBySToken"
 }

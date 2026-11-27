@@ -40,6 +40,13 @@ class MihoyoConstantsContractTest {
     }
 
     @Test
+    fun webQrUsesMiyoushePassportChannel() {
+        assertTrue(MihoyoConstants.WEB_QRCODE_FETCH_URL.startsWith(MihoyoConstants.PASSPORT_WEB_API))
+        assertTrue(MihoyoConstants.WEB_QRCODE_FETCH_URL.endsWith("/web/createQRLogin"))
+        assertTrue(MihoyoConstants.WEB_QRCODE_QUERY_URL.endsWith("/web/queryQRLoginStatus"))
+    }
+
+    @Test
     fun bbsMissionIdsMatchMiyoQian() {
         assertEquals(58, MihoyoConstants.MISSION_SIGN)
         assertEquals(59, MihoyoConstants.MISSION_READ)
