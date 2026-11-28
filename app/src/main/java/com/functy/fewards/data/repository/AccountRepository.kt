@@ -26,6 +26,9 @@ class AccountRepository {
         val mid: String,
         val cookie: String, // web cookie（含 cookie_token 等）
         val avatarUrl: String = "", // 米游社头像（getUserFullInfo）
+        /** 扫码（App 通道）时使用的设备身份，后续换票必须与签发时一致。 */
+        val deviceId: String = "",
+        val deviceFp: String = "",
     )
 
     fun mihoyoAccounts(): List<MihoyoAccount> {
@@ -42,6 +45,8 @@ class AccountRepository {
                     mid = o.optString("mid"),
                     cookie = o.optString("cookie"),
                     avatarUrl = o.optString("avatarUrl"),
+                    deviceId = o.optString("deviceId"),
+                    deviceFp = o.optString("deviceFp"),
                 )
             }
         }.getOrDefault(emptyList())
@@ -70,6 +75,8 @@ class AccountRepository {
                     .put("mid", a.mid)
                     .put("cookie", a.cookie)
                     .put("avatarUrl", a.avatarUrl)
+                    .put("deviceId", a.deviceId)
+                    .put("deviceFp", a.deviceFp)
             )
         }
         prefs.edit { putString("sec.mhy.accounts", arr.toString()) }

@@ -19,7 +19,13 @@ object DsSign {
     const val PASSPORT_X4_SALT = "xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs"
     const val PASSPORT_APP_SALT = "dDIQHbKOdaPaLuvQKVzUzqdeCaxjtaPV"
 
+    /** Passport SDK 换票（ma-cn-session/app/exchange）专用盐。 */
+    const val PASSPORT_EXCHANGE_SALT = "JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS"
+
     const val PASSPORT_APP_ID = "bll8iq97cem8"
+    const val PASSPORT_SDK_VERSION = "2.44.0"
+    /** 换票接口按官方 App 2.118.1 的头部形状发送，与扫码 App 版本无关。 */
+    const val PASSPORT_EXCHANGE_APP_VERSION = "2.118.1"
 
     fun md5(text: String): String =
         MessageDigest.getInstance("MD5").digest(text.toByteArray(Charsets.UTF_8))
@@ -68,6 +74,15 @@ object DsSign {
         r: String = (100001..200000).random().toString(),
     ): String {
         return "$t,$r," + md5("salt=$PASSPORT_APP_SALT&t=$t&r=$r&b=$body&q=$query")
+    }
+
+    /** Passport SDK 换票 DS（salt = SALT_PROD）；签名与发包必须用同一段 body。 */
+    fun dsExchange(
+        body: String,
+        t: String = (System.currentTimeMillis() / 1000).toString(),
+        r: String = (100001..200000).random().toString(),
+    ): String {
+        return "$t,$r," + md5("salt=$PASSPORT_EXCHANGE_SALT&t=$t&r=$r&b=$body&q=")
     }
 
     /** 由种子生成稳定 device_id（uuid3 语义：MD5 + nameUUIDFromBytes）。 */

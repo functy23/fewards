@@ -47,6 +47,14 @@ class MihoyoConstantsContractTest {
     }
 
     @Test
+    fun tokenExchangeUsesMaCnSessionAppExchange() {
+        assertEquals(
+            "https://passport-api.mihoyo.com/account/ma-cn-session/app/exchange",
+            MihoyoConstants.TOKEN_EXCHANGE_URL,
+        )
+    }
+
+    @Test
     fun bbsMissionIdsMatchMiyoQian() {
         assertEquals(58, MihoyoConstants.MISSION_SIGN)
         assertEquals(59, MihoyoConstants.MISSION_READ)

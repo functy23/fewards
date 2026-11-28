@@ -33,6 +33,8 @@ class ConfigTransferRepository(
                     .put("stuid", a.stuid)
                     .put("mid", a.mid)
                     .put("cookie", a.cookie)
+                    .put("deviceId", a.deviceId)
+                    .put("deviceFp", a.deviceFp)
             )
         }
         root.put("mihoyos", mhyArr)
@@ -82,6 +84,8 @@ class ConfigTransferRepository(
                     stuid = d.stuid,
                     mid = d.mid,
                     cookie = d.cookie,
+                    deviceId = d.deviceId,
+                    deviceFp = d.deviceFp,
                 )
             )
         }

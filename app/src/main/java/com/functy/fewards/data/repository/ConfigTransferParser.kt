@@ -18,6 +18,8 @@ object ConfigTransferParser {
         val stuid: String,
         val mid: String,
         val cookie: String,
+        val deviceId: String = "",
+        val deviceFp: String = "",
     )
 
     data class WorkBuddyDraft(
@@ -100,6 +102,8 @@ object ConfigTransferParser {
                     stuid = stuid,
                     mid = mid,
                     cookie = cookie,
+                    deviceId = o.optString("deviceId"),
+                    deviceFp = o.optString("deviceFp"),
                 )
             )
         }
@@ -163,6 +167,8 @@ object ConfigTransferParser {
                     stuid = account.stuid,
                     mid = account.mid,
                     cookie = account.cookie,
+                    deviceId = account.deviceId,
+                    deviceFp = account.deviceFp,
                 )
             )
         )

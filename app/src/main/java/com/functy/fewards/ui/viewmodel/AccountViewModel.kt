@@ -122,11 +122,16 @@ class AccountViewModel : ViewModel() {
                     stuid = result.stuid,
                     mid = result.mid,
                     cookie = result.cookie,
+                    deviceId = result.deviceId,
+                    deviceFp = result.deviceFp,
                 )
                 if (!MihoyoApi.hasLToken(account.cookie)) {
                     throw RuntimeException("扫码结果未包含 ltoken，请重试")
                 }
-                // 网页 Cookie 优先；老 stoken 账号会回落到换票接口。
+                if (MihoyoApi.stokenOf(account).isEmpty()) {
+                    AppLog.w("MHY", "网页扫码账号不含 stoken，米游币社区签到不可用；请改用 App 通道重新扫码")
+                }
+                // 有 stoken 的账号优先换票校验；纯网页 Cookie 账号走资料接口校验。
                 val valid = api.validateSession(account)
                 if (!valid) {
                     AppLog.w("MHY", "登录态验证未通过，仍已保存（可能需要稍后重试）")

@@ -117,8 +117,8 @@ class MihoyoEngine(
 
     private suspend fun runAccount(account: AccountRepository.MihoyoAccount): Boolean {
         var ok = true
-        val deviceId = DsSign.deviceId(account.stoken + account.stuid)
-        val deviceFp = DsSign.deviceFp(deviceId)
+        val deviceId = MihoyoApi.deviceIdOf(account)
+        val deviceFp = MihoyoApi.deviceFpOf(account)
 
         if (settings.mhyGameSign) {
             if (!runGameSign(account, deviceId)) ok = false
@@ -163,7 +163,7 @@ class MihoyoEngine(
             gameHeaders(account, game, deviceId) + mapOf("DS" to DsSign.ds(web = true)),
             params = mapOf("game_biz" to game.gameBiz)
         ).let { data ->
-            if (data.optInt("retcode") == MihoyoConstants.RET_COOKIE_EXPIRED && !retried && account.stoken.isNotEmpty()) {
+            if (data.optInt("retcode") == MihoyoConstants.RET_COOKIE_EXPIRED && !retried && MihoyoApi.stokenOf(account).isNotEmpty()) {
                 val newCookie = api.refreshCookieToken(account)
                 if (newCookie != null) {
                     api.getJson(
@@ -273,7 +273,7 @@ class MihoyoEngine(
                     .toString(),
                 gameHeaders(account, game, deviceId)
             )
-            if (isCookieExpired(signData.optInt("retcode")) && account.stoken.isNotEmpty()) {
+            if (isCookieExpired(signData.optInt("retcode")) && MihoyoApi.stokenOf(account).isNotEmpty()) {
                 // -100：cookie_token 过期/失效，刷新后重试一次
                 val newCookie = api.refreshCookieToken(account)
                 if (newCookie != null) {
@@ -413,26 +413,31 @@ class MihoyoEngine(
 
         // 社区签到
         if (settings.mhyBbsSign && !flags.optBoolean("sign")) {
-            val forumGids = MihoyoConstants.BBS_SIGN_FORUM_GIDS
-            for (gid in forumGids) {
-                val forum = MihoyoConstants.BBS_FORUMS[gid] ?: continue
-                emit("正在进行${forum.name}社区签到")
-                val body = JSONObject().put("gids", forum.gids).toString()
-                val data = api.postJson(
-                    MihoyoConstants.BBS_SIGN_URL, body,
-                    headers + mapOf("DS" to DsSign.dsX6(body = body))
-                )
-                when {
-                    data.optInt("retcode") == MihoyoConstants.RET_OK -> emit("${forum.name} 社区签到成功")
-                    data.optInt("retcode") == MihoyoConstants.RET_CAPTCHA -> emit("${forum.name} 社区签到触发验证码，已跳过")
-                    isAlreadyDone(data.optInt("retcode"), data.optString("message")) ->
-                        emit("${forum.name} 社区签到已完成，跳过")
-                    else -> {
-                        emit("${forum.name} 社区签到失败: ${data.optString("message")}")
-                        ok = false
+            if (MihoyoApi.stokenOf(account).isEmpty()) {
+                emit("账号缺少 stoken（网页扫码账号），社区签到无法执行；请到账号页重新扫码登录（一次扫码同时获取 stoken 与网页凭据）")
+                ok = false
+            } else {
+                val forumGids = MihoyoConstants.BBS_SIGN_FORUM_GIDS
+                for (gid in forumGids) {
+                    val forum = MihoyoConstants.BBS_FORUMS[gid] ?: continue
+                    emit("正在进行${forum.name}社区签到")
+                    val body = JSONObject().put("gids", forum.gids).toString()
+                    val data = api.postJson(
+                        MihoyoConstants.BBS_SIGN_URL, body,
+                        headers + mapOf("DS" to DsSign.dsX6(body = body))
+                    )
+                    when {
+                        data.optInt("retcode") == MihoyoConstants.RET_OK -> emit("${forum.name} 社区签到成功")
+                        data.optInt("retcode") == MihoyoConstants.RET_CAPTCHA -> emit("${forum.name} 社区签到触发验证码，已跳过")
+                        isAlreadyDone(data.optInt("retcode"), data.optString("message")) ->
+                            emit("${forum.name} 社区签到已完成，跳过")
+                        else -> {
+                            emit("${forum.name} 社区签到失败: ${data.optString("message")}")
+                            ok = false
+                        }
                     }
+                    sleep()
                 }
-                sleep()
             }
         } else if (settings.mhyBbsSign) {
             emit("社区签到已完成，跳过")
@@ -542,7 +547,7 @@ class MihoyoEngine(
     private suspend fun taskState(account: AccountRepository.MihoyoAccount, deviceId: String): JSONObject? {
         val web = webHeaders(account, deviceId)
         var data = api.getJson(MihoyoConstants.BBS_TASKS_URL, web, params = mapOf("point_sn" to "myb"))
-        if (isCookieExpired(data.optInt("retcode")) && account.stoken.isNotEmpty()) {
+        if (isCookieExpired(data.optInt("retcode")) && MihoyoApi.stokenOf(account).isNotEmpty()) {
             val newCookie = api.refreshCookieToken(account) ?: return null
             data = api.getJson(
                 MihoyoConstants.BBS_TASKS_URL,
@@ -590,7 +595,7 @@ class MihoyoEngine(
         val forum = MihoyoConstants.BBS_FORUMS[MihoyoConstants.BBS_SIGN_FORUM_GIDS.first()] ?: return emptyList()
         val data = api.getJson(
             MihoyoConstants.BBS_POST_LIST_URL,
-            appHeaders(account, deviceId, DsSign.deviceFp(deviceId)),
+            appHeaders(account, deviceId, MihoyoApi.deviceFpOf(account)),
             params = mapOf(
                 "forum_id" to forum.forumId,
                 "is_good" to "false",

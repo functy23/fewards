@@ -56,7 +56,7 @@ Kotlin + Jetpack Compose，界面全程 **Miuix**（HyperOS 风格）。
 
 | | |
 |---|---|
-| **米游社** | 网页通道扫码登录（ltoken_v2 + cookie_token_v2）或 Cookie；原神 / 星铁 / 绝区零每日签到；米游币任务（社区签到 / 看帖 / 点赞 / 分享）；验证码策略（默认跳过，可选打码接口） |
+| **米游社** | 通行证 App 通道扫码登录（SToken，换出 ltoken_v2 + cookie_token_v2）或 Cookie；原神 / 星铁 / 绝区零每日签到；米游币任务（社区签到 / 看帖 / 点赞 / 分享）；验证码策略（默认跳过，可选打码接口） |
 | **WorkBuddy** | 微信 / QQ 扫码授权，或粘贴 accessToken / refreshToken 凭据；accessToken 到期自动用 refreshToken 续期，不用重登；每日积分自动签到 |
 | **Bing**（微软积分） | 应用内嵌网页登录微软账号（OAuth 授权码 + refresh_token，登录一次长期免重登）；自动领取每日活动卡片 / 更多促销 / 阅读赚分，以及 Bing App 每日连签；并展示积分余额。**只做领取，绝不自动搜索** |
 
@@ -108,7 +108,7 @@ Agent 约定见 [AGENTS.md](AGENTS.md)。
 
 ## 接口与参考
 
-- 米游社 DS salt、act_id、地址以 [MiyoQian](https://github.com/Womsxd/MiyoQian) 为准，抓包后可改 `DsSign.kt` / `MihoyoConstants.kt`。登录走网页 passport 扫码通道（`passport-api.miyoushe.com/account/ma-cn-passport/web/createQRLogin`），确认时从 `Set-Cookie` 直接拿 `ltoken_v2` / `cookie_token_v2`；米游社自 2026-11 起已停用 stoken 换 cookie（`getCookieAccountInfoBySToken` 返回 -464，`getLTokenBySToken` 返回 1002），因此该接口只作为老账号的兼容兜底
+- 米游社 DS salt、act_id、地址以 [MiyoQian](https://github.com/Womsxd/MiyoQian) 为准，抓包后可改 `DsSign.kt` / `MihoyoConstants.kt`。登录走通行证 App 扫码通道（`passport-api.mihoyo.com/account/ma-cn-passport/app/createQRLogin`），拿到 SToken 后再调 `passport-api.mihoyo.com/account/ma-cn-session/app/exchange` 换出 `ltoken_v2` / `cookie_token_v2`；旧的 `getCookieAccountInfoBySToken` / `getLTokenBySToken` 已于 2026-11 停用（-464 / 1002），只保留为老账号兜底。社区签到 signIn 只认 SToken，只有网页 Cookie 的账号需要重新用 App 通道扫码
 - WorkBuddy 签到：`copilot.tencent.com/billing/meter/*`
 - WorkBuddy 扫码授权：`copilot.tencent.com/v2/plugin/auth/state|token` + `/v2/plugin/login/account`（`platform=CLI`；未扫码返回非 0 码，属正常等待）
 - 微软积分：OAuth 授权码走 `login.live.com/oauth20_authorize.srf`（公开客户端，`scope=service::prod.rewardsplatform.microsoft.com::MBI_SSL`，回跳 `oauth20_desktop.srf`），之后走 dapi —— `GET prod.rewardsplatform.microsoft.com/dapi/me?channel=SAAndroid&options=511` 与 `POST /dapi/me/activities`（`type:101` + `offerid` 领卡片，`type:103` 为 Bing App 每日连签）。**刻意不做自动搜索**

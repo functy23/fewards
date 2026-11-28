@@ -19,20 +19,21 @@ object MihoyoProfileHydrator {
         account: AccountRepository.MihoyoAccount,
     ): AccountRepository.MihoyoAccount {
         var fixed = account
-        val canTryLegacyExchange = account.stoken.isNotEmpty() &&
+        val stoken = MihoyoApi.stokenOf(account)
+        val canTryExchange = stoken.isNotEmpty() &&
             (!MihoyoApi.hasCookieToken(account.cookie) || !MihoyoApi.hasLToken(account.cookie))
-        if (canTryLegacyExchange) {
-            val deviceId = DsSign.deviceId(account.stoken + account.stuid)
-            val deviceFp = DsSign.deviceFp(deviceId)
-            val full = api.fetchWebCookie(account.stoken, account.stuid, account.mid, deviceId, deviceFp)
+        if (canTryExchange) {
+            val deviceId = MihoyoApi.deviceIdOf(account)
+            val deviceFp = MihoyoApi.deviceFpOf(account)
+            val full = api.fetchWebCookie(stoken, account.stuid, account.mid, deviceId, deviceFp)
             if (full != null) {
                 fixed = fixed.copy(cookie = MihoyoApi.mergeCookieHeaders(fixed.cookie, full))
             }
         }
-        val deviceId = DsSign.deviceId(fixed.stoken + fixed.stuid)
-        val deviceFp = DsSign.deviceFp(deviceId)
-        val info = (if (fixed.stoken.isNotEmpty()) {
-            api.fetchUserInfo(fixed.stoken, fixed.stuid, fixed.mid, deviceId, deviceFp)
+        val deviceId = MihoyoApi.deviceIdOf(fixed)
+        val deviceFp = MihoyoApi.deviceFpOf(fixed)
+        val info = (if (MihoyoApi.stokenOf(fixed).isNotEmpty()) {
+            api.fetchUserInfo(MihoyoApi.stokenOf(fixed), fixed.stuid, fixed.mid, deviceId, deviceFp)
         } else null) ?: api.fetchUserInfoByCookie(fixed.cookie, fixed.stuid, deviceId, deviceFp) ?: return fixed
         if (info.nickname.isNotEmpty() && (fixed.nickname.startsWith("账号") || fixed.nickname.isEmpty())) {
             fixed = fixed.copy(nickname = info.nickname)

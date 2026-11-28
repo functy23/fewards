@@ -155,7 +155,7 @@ class MihoyoCookieTest {
     }
 
     @Test
-    fun appCookiePrefersWebSessionOverStoken() {
+    fun appCookiePrefersStokenForAppEndpoints() {
         val account = AccountRepository.MihoyoAccount(
             id = "1",
             nickname = "n",
@@ -165,9 +165,25 @@ class MihoyoCookieTest {
             cookie = "ltuid=10001; ltoken_v2=v2_lt; ltmid_v2=xyz123",
         )
         val cookie = MihoyoApi.appCookie(account)
+        assertTrue(cookie.contains("stoken=v2_st"))
+        assertTrue(cookie.contains("stuid=10001"))
+        assertTrue(cookie.contains("mid=xyz123"))
+        assertFalse(cookie.contains("ltoken_v2"))
+    }
+
+    @Test
+    fun appCookieFallsBackToWebCookieWithoutStoken() {
+        val account = AccountRepository.MihoyoAccount(
+            id = "1",
+            nickname = "n",
+            stoken = "",
+            stuid = "10001",
+            mid = "xyz123",
+            cookie = "ltuid=10001; ltoken_v2=v2_lt; ltmid_v2=xyz123",
+        )
+        val cookie = MihoyoApi.appCookie(account)
         assertTrue(cookie.contains("ltoken_v2=v2_lt"))
-        assertTrue(cookie.contains("ltoken=v2_lt"))
-        assertTrue(cookie.contains("ltuid=10001"))
+        assertFalse(cookie.contains("stoken="))
     }
 
     @Test
@@ -199,20 +215,20 @@ class MihoyoCookieTest {
     }
 
     @Test
-    fun buildFetchedWebCookieInterpolatesCookieToken() {
+    fun buildFetchedWebCookieInterpolatesV2Tokens() {
         val cookie = MihoyoApi.buildFetchedWebCookie(
             stuid = "10001",
             mid = "xyz123",
             cookieToken = "tok_real",
             ltoken = "lt_real",
         )
-        assertTrue(cookie.contains("cookie_token=tok_real"))
+        assertTrue(cookie.contains("cookie_token_v2=tok_real"))
         assertTrue(!cookie.contains("cookie_token=${'$'}cookie_token"))
-        assertTrue(cookie.contains("ltoken=lt_real"))
-        assertTrue(cookie.contains("account_id=10001"))
+        assertTrue(cookie.contains("ltoken_v2=lt_real"))
+        assertTrue(cookie.contains("account_id_v2=10001"))
         assertTrue(cookie.contains("account_mid_v2=xyz123"))
-        assertEquals("tok_real", MihoyoApi.cookieValue(cookie, "cookie_token"))
-        assertEquals("lt_real", MihoyoApi.cookieValue(cookie, "ltoken"))
+        assertEquals("tok_real", MihoyoApi.cookieValue(cookie, "cookie_token_v2"))
+        assertEquals("lt_real", MihoyoApi.cookieValue(cookie, "ltoken_v2"))
     }
 
     @Test
@@ -225,7 +241,21 @@ class MihoyoCookieTest {
         )
         assertTrue(!cookie.contains("cookie_token="))
         assertTrue(!cookie.contains("ltoken="))
-        assertTrue(cookie.contains("ltuid=10001"))
+        assertTrue(cookie.contains("ltuid_v2=10001"))
         assertTrue(cookie.contains("ltmid_v2=xyz123"))
+    }
+
+    @Test
+    fun buildExchangeBodyUsesExactBodyForSigning() {
+        val body = MihoyoApi.buildExchangeBody("v2_st", "xyz123", 4)
+        assertEquals(
+            """{"dst_token_type":4,"src_token":{"token":"v2_st","token_type":1},"mid":"xyz123"}""",
+            body,
+        )
+        val alternate = MihoyoApi.buildExchangeBody("v2_st", "xyz123", 2, midFirst = true)
+        assertEquals(
+            """{"mid":"xyz123","dst_token_type":2,"src_token":{"token_type":1,"token":"v2_st"}}""",
+            alternate,
+        )
     }
 }

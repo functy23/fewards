@@ -40,6 +40,9 @@ object MihoyoConstants {
     const val WEB_QRCODE_FETCH_URL = "$PASSPORT_WEB_API/account/ma-cn-passport/web/createQRLogin"
     const val WEB_QRCODE_QUERY_URL = "$PASSPORT_WEB_API/account/ma-cn-passport/web/queryQRLoginStatus"
 
+    /** 2026-11-20 后唯一可用的 SToken → V2 凭据通道。 */
+    const val TOKEN_EXCHANGE_URL = "$PASSPORT_API/account/ma-cn-session/app/exchange"
+
     // 六游戏常量表（MiyoQian 原值）
     data class Game(
         val key: String,

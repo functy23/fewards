@@ -36,6 +36,12 @@ class DsSignTest {
     }
 
     @Test
+    fun dsExchangeMatchesPythonGolden() {
+        val body = """{"mid":"xyz123","dst_token_type":2,"src_token":{"token_type":1,"token":"v2_abc"}}"""
+        assertEquals("1725000000,123456,3fdb81528f55c393b30f56be90d1f8c3", DsSign.dsExchange(body = body, t = t, r = "123456"))
+    }
+
+    @Test
     fun liveDsHasThreeCommaSeparatedParts() {
         val value = DsSign.ds()
         assertEquals(3, value.split(",").size)
