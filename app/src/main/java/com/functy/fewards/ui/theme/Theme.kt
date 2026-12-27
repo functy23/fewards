@@ -1,5 +1,6 @@
 package com.functy.fewards.ui.theme
 
+import androidx.compose.runtime.CompositionLocalProvider
 import com.functy.fewards.data.repository.ThemeEngine
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -101,10 +102,12 @@ fun FewardsTheme(
     appSettings: AppSettings = ThemeController.getAppSettings(),
     content: @Composable () -> Unit
 ) {
-    MiuixFewardsTheme(
-        appSettings = appSettings,
-        content = content
-    )
+    CompositionLocalProvider(LocalThemeEngine provides appSettings.engine) {
+        when (appSettings.engine) {
+            ThemeEngine.MIUIX -> MiuixFewardsTheme(appSettings, content)
+            ThemeEngine.COUI -> CouiFewardsTheme(appSettings, content)
+        }
+    }
 }
 
 @Composable

@@ -1,5 +1,7 @@
 package com.functy.fewards.ui.screen.about
 
+import com.functy.fewards.ui.component.coui.CouiAbout
+import com.functy.fewards.ui.component.coui.usesCoui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -28,5 +30,6 @@ fun AboutScreen() {
         onOpenLink = uriHandler::openUri,
     )
 
-    AboutScreenMiuix(state, actions)
+    if (usesCoui()) CouiAbout(state, actions)
+    else AboutScreenMiuix(state, actions)
 }

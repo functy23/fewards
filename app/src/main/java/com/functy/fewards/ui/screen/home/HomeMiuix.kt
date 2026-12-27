@@ -306,7 +306,7 @@ private fun TaskListCard(state: HomeUiState, summary: HomeSummary) {
     }
 }
 
-private fun statusText(status: TaskRunner.TaskStatus): String = when (status) {
+internal fun statusText(status: TaskRunner.TaskStatus): String = when (status) {
     TaskRunner.TaskStatus.UNCONFIGURED -> "未配置"
     TaskRunner.TaskStatus.QUERYING -> "执行中"
     TaskRunner.TaskStatus.DONE -> "已完成"

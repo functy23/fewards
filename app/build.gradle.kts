@@ -134,6 +134,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.coui)
+    implementation(libs.couiIcons)
     implementation(libs.miuix.ui)
     implementation(libs.miuix.icons)
     implementation(libs.miuix.preference)

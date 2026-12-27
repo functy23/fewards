@@ -11,5 +11,5 @@ fun AccountPager(
     isCurrentPage: Boolean = true,
 ) {
     val accountViewModel = viewModel<AccountViewModel>()
-    AccountPagerMiuix(accountViewModel, bottomInnerPadding)
+    AccountPagerContent(accountViewModel, bottomInnerPadding)
 }

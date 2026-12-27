@@ -1,5 +1,9 @@
 package com.functy.fewards.ui.screen.account
 
+import androidx.compose.ui.draw.clip
+import com.functy.fewards.ui.component.coui.CouiLoading
+import com.functy.fewards.ui.component.coui.CouiAccounts
+import com.functy.fewards.ui.component.coui.usesCoui
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -90,11 +94,10 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
  *    Bing 是「内嵌 WebView 授权 / refresh_token」——它没有二维码，主区换成授权页。
  */
 @Composable
-fun AccountPagerMiuix(
+fun AccountPagerContent(
     accountViewModel: AccountViewModel,
     bottomInnerPadding: Dp,
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
     val state by accountViewModel.uiState.collectAsStateWithLifecycle()
     val actions = accountViewModel.accountActions
     val focusManager = LocalFocusManager.current
@@ -108,20 +111,6 @@ fun AccountPagerMiuix(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         dismissInput()
-    }
-
-    // TopAppBar 把 actions 垂直居中在「收起高度」（52dp）里，而大标题排在 52dp 之下。
-    // 用与大标题同款的 title1 量一次行高，把「+」往下挪到和大标题同一条中线上；
-    // 滚动收起时再按 collapsedFraction 收回，免得图标掉到收起栏下面。
-    val textMeasurer = rememberTextMeasurer()
-    val titleLineHeightPx = with(LocalDensity.current) {
-        textMeasurer.measure(
-            text = AnnotatedString(stringResource(R.string.account_title)),
-            style = MiuixTheme.textStyles.title1,
-        ).size.height
-    }
-    val plusOffsetPx = with(LocalDensity.current) {
-        (TopAppBarDefaults.CollapsedHeight / 2).toPx() + titleLineHeightPx / 2f
     }
 
     var showAddMenu by remember { mutableStateOf(false) }
@@ -168,7 +157,7 @@ fun AccountPagerMiuix(
         if (showBingDialog && state.bingLoginMode == 0) actions.onStartBingAuth()
     }
 
-    if (mhyDialogMounted) {
+    if (usesCoui() || mhyDialogMounted) {
         AddAccountDialog(
             show = showMhyDialog,
             title = stringResource(R.string.account_add_miyoushe),
@@ -216,7 +205,7 @@ fun AccountPagerMiuix(
         )
     }
 
-    if (wbDialogMounted) {
+    if (usesCoui() || wbDialogMounted) {
         AddAccountDialog(
             show = showWbDialog,
             title = stringResource(R.string.account_add_workbuddy),
@@ -259,7 +248,7 @@ fun AccountPagerMiuix(
         )
     }
 
-    if (bingDialogMounted) {
+    if (usesCoui() || bingDialogMounted) {
         AddAccountDialog(
             show = showBingDialog,
             title = stringResource(R.string.account_add_bing),
@@ -304,7 +293,7 @@ fun AccountPagerMiuix(
                         modifier = Modifier.fillMaxWidth().height(420.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        InfiniteProgressIndicator(color = colorScheme.primary)
+                        if (usesCoui()) CouiLoading() else InfiniteProgressIndicator(color = colorScheme.primary)
                     }
                 } else {
                     BingAuthWebView(
@@ -314,6 +303,45 @@ fun AccountPagerMiuix(
                 }
             },
         )
+    }
+
+    fun openAccount(index: Int) {
+        dismissInput()
+        when (index) {
+            0 -> {
+                actions.onSetLoginMode(0)
+                mhyDialogMounted = true
+                showMhyDialog = true
+            }
+            1 -> {
+                actions.onSetWbLoginMode(0)
+                wbDialogMounted = true
+                showWbDialog = true
+            }
+            else -> {
+                actions.onSetBingLoginMode(0)
+                bingDialogMounted = true
+                showBingDialog = true
+            }
+        }
+    }
+    if (usesCoui()) {
+        CouiAccounts(state, actions, bottomInnerPadding, ::openAccount)
+        return
+    }
+    val scrollBehavior = MiuixScrollBehavior()
+    // TopAppBar 把 actions 垂直居中在「收起高度」（52dp）里，而大标题排在 52dp 之下。
+    // 用与大标题同款的 title1 量一次行高，把「+」往下挪到和大标题同一条中线上；
+    // 滚动收起时再按 collapsedFraction 收回，免得图标掉到收起栏下面。
+    val textMeasurer = rememberTextMeasurer()
+    val titleLineHeightPx = with(LocalDensity.current) {
+        textMeasurer.measure(
+            text = AnnotatedString(stringResource(R.string.account_title)),
+            style = MiuixTheme.textStyles.title1,
+        ).size.height
+    }
+    val plusOffsetPx = with(LocalDensity.current) {
+        (TopAppBarDefaults.CollapsedHeight / 2).toPx() + titleLineHeightPx / 2f
     }
 
     Scaffold(
@@ -372,23 +400,7 @@ fun AccountPagerMiuix(
                                         isLast = index == addOptions.lastIndex,
                                         onClick = {
                                             showAddMenu = false
-                                            when (index) {
-                                                0 -> {
-                                                    actions.onSetLoginMode(0)
-                                                    mhyDialogMounted = true
-                                                    showMhyDialog = true
-                                                }
-                                                1 -> {
-                                                    actions.onSetWbLoginMode(0)
-                                                    wbDialogMounted = true
-                                                    showWbDialog = true
-                                                }
-                                                else -> {
-                                                    actions.onSetBingLoginMode(0)
-                                                    bingDialogMounted = true
-                                                    showBingDialog = true
-                                                }
-                                            }
+                                            openAccount(index)
                                         },
                                     )
                                 }
@@ -605,7 +617,7 @@ private fun AddMenuRow(
  * 有 refreshToken = 到期能自动换新；没有就只能等它过期后重新授权。
  */
 @Composable
-private fun wbSummary(account: com.functy.fewards.data.repository.AccountRepository.WorkBuddyAccount): String {
+internal fun wbSummary(account: com.functy.fewards.data.repository.AccountRepository.WorkBuddyAccount): String {
     val identity = if (account.uid.isNotEmpty()) {
         "uid=" + account.uid
     } else {
@@ -623,7 +635,7 @@ private fun wbSummary(account: com.functy.fewards.data.repository.AccountReposit
  * 积分是执行时顺手记下来的只读快照，不额外发请求。
  */
 @Composable
-private fun bingSummary(account: com.functy.fewards.data.repository.AccountRepository.BingAccount): String {
+internal fun bingSummary(account: com.functy.fewards.data.repository.AccountRepository.BingAccount): String {
     if (account.lastBalance < 0) return stringResource(R.string.bing_balance_unknown)
     val balance = stringResource(R.string.bing_balance, account.lastBalance)
     return if (account.country.isNotEmpty()) balance + " · " + account.country else balance
@@ -659,13 +671,13 @@ private fun EmptyHint() {
 }
 
 @Composable
-private fun AccountFace(
+internal fun AccountFace(
     url: String,
     label: String,
     hydrating: Boolean,
     size: Dp = 36.dp,
 ) {
-    val modifier = Modifier.padding(end = 6.dp)
+    val modifier = if (usesCoui()) Modifier else Modifier.padding(end = 6.dp)
     when {
         hydrating && url.isEmpty() -> AvatarLoading(size, modifier)
         url.isNotEmpty() -> UrlImage(url = url, size = size, modifier = modifier, contentDescription = label)
@@ -679,7 +691,7 @@ private fun AvatarLoading(size: Dp, modifier: Modifier = Modifier) {
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center,
     ) {
-        InfiniteProgressIndicator(color = colorScheme.primary)
+        if (usesCoui()) CouiLoading() else InfiniteProgressIndicator(color = colorScheme.primary)
     }
 }
 
@@ -690,11 +702,12 @@ private fun LetterAvatar(label: String, size: Dp, modifier: Modifier = Modifier)
     Box(
         modifier = modifier
             .size(size)
-            .squircleClip(cornerRadius = size * IconSquircleCornerFraction)
+            .avatarClip(size)
             .background(Color.hsl(hue, 0.42f, 0.46f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        if (usesCoui()) com.itos.coui.text.Text(text = ch, color = Color.White, kind = com.itos.coui.text.CouiTextKind.ItemValue)
+        else Text(
             text = ch,
             color = Color.White,
             fontSize = 14.sp,
@@ -732,10 +745,15 @@ private fun UrlImage(
         bitmap != null -> Image(
             bitmap = bitmap!!.asImageBitmap(),
             contentDescription = contentDescription,
-            modifier = modifier.size(size).squircleClip(cornerRadius = size * IconSquircleCornerFraction),
+            modifier = modifier.size(size).avatarClip(size),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         )
         !loaded -> AvatarLoading(size, modifier)
         else -> LetterAvatar(label = contentDescription.orEmpty(), size = size, modifier = modifier)
     }
 }
+
+@Composable
+private fun Modifier.avatarClip(size: Dp): Modifier = if (usesCoui()) {
+    clip(com.itos.coui.shape.CouiShape(size * IconSquircleCornerFraction))
+} else squircleClip(cornerRadius = size * IconSquircleCornerFraction)

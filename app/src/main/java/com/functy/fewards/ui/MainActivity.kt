@@ -1,5 +1,7 @@
 package com.functy.fewards.ui
 
+import com.functy.fewards.ui.component.coui.usesCoui
+import com.functy.fewards.ui.component.coui.CouiMain
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -93,7 +95,7 @@ class MainActivity : ComponentActivity() {
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
 
             // 系统栏图标明暗不在这里按 darkMode 翻：明暗切换有 300ms 颜色过渡，
-            // 立刻翻会出现一段「浅底白图标」。翻面交给 MiuixFewardsTheme 按过渡后的
+            // 立刻翻会出现一段「浅底白图标」。翻面交给主题层 按过渡后的
             // 表面亮度决定（见 SystemBarsAppearance）。
             //
             // 但 detectDarkMode 仍要如实返回当前设置：enableEdgeToEdge 会把它挂到
@@ -143,7 +145,7 @@ class MainActivity : ComponentActivity() {
                         val navCornerRadius = rememberDeviceCornerRadius()
                         // 明暗过渡期间本组合会跟着 miuix 的颜色状态每帧重组，这里读到的
                         // surface 自然是插值中的颜色；稳定期值不变，remember 不会重建 effects。
-                        val backdropColor = MiuixTheme.colorScheme.surface
+                        val backdropColor = appSurface()
                         val animation = PredictiveBackAnimation.entries[
                             uiState.predictiveBackAnimation.coerceIn(0, PredictiveBackAnimation.entries.lastIndex)
                         ]
@@ -170,12 +172,12 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Main> { mainScreenEntry() }
                             // 入场层第一帧就铺满 surface，盖住库 scrim 首帧 alpha=1 的全黑。
                             entry<Route.About> {
-                                Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+                                Box(Modifier.fillMaxSize().background(appSurface())) {
                                     AboutScreen()
                                 }
                             }
                             entry<Route.ColorPalette> {
-                                Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+                                Box(Modifier.fillMaxSize().background(appSurface())) {
                                     ColorPaletteScreen()
                                 }
                             }
@@ -184,17 +186,22 @@ class MainActivity : ComponentActivity() {
 
                     // 与 InstallerX 一致：NavDisplay 直接铺在 surface 上，不再套一层空 Scaffold。
                     // 空 Scaffold 在二级页入场首帧会露出默认深色窗体，表现为「闪一下」。
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MiuixTheme.colorScheme.surface),
-                    ) { navDisplay() }
+                    val root = Modifier.fillMaxSize().background(appSurface())
+                    if (usesCoui()) {
+                        com.itos.coui.menu.ProvideCouiMenuBackdrop { window ->
+                            Box(window.then(root)) { navDisplay() }
+                        }
+                    } else Box(root) { navDisplay() }
                     SideEffect { contentReady = true }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun appSurface() = if (usesCoui()) com.itos.coui.theme.CouiTheme.colorScheme.background
+    else MiuixTheme.colorScheme.surface
 
 val LocalMainPagerState = staticCompositionLocalOf<MainPagerState> { error("LocalMainPagerState not provided") }
 
@@ -214,10 +221,10 @@ fun MainScreen(
         animatePageChanges = !useNavigationRail,
     )
 
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    val blurBackdrop = rememberBlurBackdrop(enableBlur)
+    val surfaceColor = appSurface()
+    val blurBackdrop = rememberBlurBackdrop(enableBlur && !usesCoui())
 
-    val backdrop = rememberLayerBackdrop {
+    val backdrop = if (usesCoui()) null else rememberLayerBackdrop {
         drawRect(surfaceColor)
         drawContent()
     }
@@ -242,7 +249,7 @@ fun MainScreen(
             Box(modifier = if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop) else Modifier) {
                 HorizontalPager(
                     modifier = Modifier
-                        .then(if (enableFloatingBottomBar && enableFloatingBottomBarBlur) Modifier.layerBackdrop(backdrop) else Modifier),
+                        .then(if (backdrop != null && enableFloatingBottomBar && enableFloatingBottomBarBlur) Modifier.layerBackdrop(backdrop) else Modifier),
                     state = mainPagerState.pagerState,
                     beyondViewportPageCount = if (contentReady) 2 else 0,
                     overscrollEffect = null,
@@ -259,7 +266,9 @@ fun MainScreen(
         }
 
         Box(Modifier.fillMaxSize()) {
-            if (useNavigationRail) {
+            if (backdrop == null) {
+                CouiMain(mainPagerState, useNavigationRail, pagerContent)
+            } else if (useNavigationRail) {
                 val startInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
                     .only(WindowInsetsSides.Start)
                 val navBarBottomPadding = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()

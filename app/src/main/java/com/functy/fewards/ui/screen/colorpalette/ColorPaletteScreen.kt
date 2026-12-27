@@ -1,5 +1,7 @@
 package com.functy.fewards.ui.screen.colorpalette
 
+import com.functy.fewards.ui.component.coui.CouiPalette
+import com.functy.fewards.ui.component.coui.usesCoui
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -56,5 +58,6 @@ fun ColorPaletteScreen() {
         onSetPageScale = viewModel::setPageScale,
     )
 
-    ColorPaletteScreenMiuix(state, actions)
+    if (usesCoui()) CouiPalette(state, actions)
+    else ColorPaletteScreenMiuix(state, actions)
 }

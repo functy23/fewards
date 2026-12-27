@@ -1,5 +1,7 @@
 package com.functy.fewards.ui.screen.settings
 
+import com.functy.fewards.ui.component.coui.CouiSettings
+import com.functy.fewards.ui.component.coui.usesCoui
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -50,5 +52,6 @@ fun SettingPager(
         onOpenAbout = { navigator.push(Route.About) },
     )
 
-    SettingPagerMiuix(uiState, actions, bottomInnerPadding)
+    if (usesCoui()) CouiSettings(uiState, actions, bottomInnerPadding)
+    else SettingPagerMiuix(uiState, actions, bottomInnerPadding)
 }

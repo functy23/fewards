@@ -1,5 +1,11 @@
 package com.functy.fewards.ui.component.miuix
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import com.itos.coui.theme.CouiTheme
+import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.dialog.*
+import com.functy.fewards.ui.component.coui.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +80,45 @@ fun AddAccountDialog(
     // 关闭后清空输入，避免下次打开残留上一次的 Cookie / Token
     LaunchedEffect(show) {
         if (!show) credential = ""
+    }
+
+    if (usesCoui()) {
+        val backdrop = rememberCouiWindowBackdrop()
+        val finished by rememberUpdatedState(onDismissFinished)
+        Dialog(
+            visible = show,
+            title = title,
+            onDismissRequest = onDismissRequest,
+            confirmAction = CouiDialogAction(stringResource(R.string.cancel), onDismissRequest),
+            backdrop = backdrop,
+            material = if (CouiDialogDefaults.isMaterialSupported() && backdrop != null) {
+                CouiDialogDefaults.material(CouiTheme.isDark)
+            } else null,
+        ) {
+            // 随实际窗口退场清理轮询，切换 Tab 时不卸载。
+            DisposableEffect(Unit) { onDispose { finished() } }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                ThemeTabs(tabs, selectedTab, onTabSelected)
+                Spacer(Modifier.height(16.dp))
+                if (selectedTab == 0) {
+                    if (primaryContent != null) primaryContent()
+                    else Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+                        if (qrContent.isEmpty()) CouiLoading() else QrImage(qrContent)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Label(qrMessage, secondary = true)
+                    if (canRetry) ThemeButton(stringResource(R.string.qr_retry), onRetry, Modifier.fillMaxWidth(), primary = true)
+                } else {
+                    com.itos.coui.textfield.TextField(Modifier.fillMaxWidth(), value = credential,
+                        onValueChange = { credential = it }, placeholder = credentialLabel, maxLines = 3)
+                    Spacer(Modifier.height(12.dp))
+                    ThemeButton(credentialAction, {
+                        if (onImportCredential(credential)) credential = ""
+                    }, Modifier.fillMaxWidth(), primary = true)
+                }
+            }
+        }
+        return
     }
 
     WindowDialog(
@@ -228,6 +273,6 @@ private fun QrImage(content: String) {
         contentDescription = "QR",
         modifier = Modifier
             .size(240.dp)
-            .clip(RoundedCornerShape(20.dp)),
+            .clip(if (usesCoui()) com.itos.coui.shape.CouiShape(20.dp) else RoundedCornerShape(20.dp)),
     )
 }
