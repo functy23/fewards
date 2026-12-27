@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 internal fun CouiPalette(state: ColorPaletteUiState, a: ColorPaletteScreenActions) {
     val s = state.uiState
     CouiPage(stringResource(R.string.settings_theme), back = a.onBack) {
-        PalettePreview(s.enableFloatingBottomBar, s.enableFloatingBottomBarBlur)
+        PalettePreview()
         Group {
             PaletteMenu(stringResource(R.string.settings_theme_engine), ThemeEngine.entries.map { it.label },
                 ThemeEngine.entries.indexOf(s.themeEngine)) { a.onSetThemeEngine(ThemeEngine.entries[it]) }
@@ -73,15 +73,9 @@ internal fun CouiPalette(state: ColorPaletteUiState, a: ColorPaletteScreenAction
                 }
             }
         }
-        Group {
-            if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            Group {
                 ThemeSwitchPreference(stringResource(R.string.settings_enable_blur), s.enableBlur, a.onSetEnableBlur)
-            }
-            ThemeSwitchPreference(stringResource(R.string.settings_floating_bottom_bar), s.enableFloatingBottomBar,
-                a.onSetEnableFloatingBottomBar)
-            if (s.enableFloatingBottomBar && Build.VERSION.SDK_INT >= 34) {
-                ThemeSwitchPreference(stringResource(R.string.settings_enable_glass), s.enableFloatingBottomBarBlur,
-                    a.onSetEnableFloatingBottomBarBlur)
             }
         }
         Group {
@@ -135,9 +129,8 @@ private fun PaletteMenu(title: String, options: List<String>, index: Int, select
 }
 
 @Composable
-private fun PalettePreview(floating: Boolean, glass: Boolean) {
+private fun PalettePreview() {
     val colors = CouiTheme.colorScheme
-    val surface = colors.surface
     Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.width(168.dp).clip(CouiShape(22.dp)).background(colors.outlineVariant).padding(1.dp)
             .clip(CouiShape(21.dp)).background(colors.background).padding(10.dp),
@@ -158,9 +151,7 @@ private fun PalettePreview(floating: Boolean, glass: Boolean) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = if (floating) 10.dp else 0.dp)
-                .background(if (floating && glass) surface.copy(alpha = .65f) else surface, CouiShape(if (floating) 16.dp else 8.dp))
-                .padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 listOf(CouiIcons.Filled.Grid, CouiIcons.Filled.UserCircle, CouiIcons.Filled.Setting).forEachIndexed { i, icon ->
                     Icon(Modifier.size(16.dp), imageVector = icon, contentDescription = null,
                         tint = if (i == 0) colors.accentOnSurface else colors.onSurfaceVariant)

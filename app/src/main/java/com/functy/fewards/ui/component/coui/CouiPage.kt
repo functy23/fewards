@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -60,18 +59,12 @@ internal fun CouiMain(state: MainPagerState, rail: Boolean, content: @Composable
             if (Build.VERSION.SDK_INT >= 34) runCatching { CouiFloatingRenderer() }.getOrNull() else null
         }
         if (Build.VERSION.SDK_INT >= 34 && renderer != null) {
-            val material = CouiNavigationBarDefaults.material()
-            val floating = LocalEnableFloatingBottomBar.current
-            val glass = if (floating) LocalEnableFloatingBottomBarBlur.current else LocalEnableBlur.current
-            Box(Modifier.fillMaxWidth().background(if (floating) Color.Transparent else CouiTheme.colorScheme.surface),
-                contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                 NavigationBar(
                     renderer = renderer,
                     items = labels.mapIndexed { i, label -> CouiNavigationItem(label, icons[i]) },
-                    selectedIndex = state.selectedPage, pagerState = state.pagerState,
-                    selectedColor = CouiTheme.colorScheme.accentOnSurface, showSelectionIndicator = true,
-                    material = if (glass) material else material.copy(blurRadius = 0f, edgeAlpha = 0f,
-                        innerGlowAlpha = 0f, secondColor = CouiTheme.colorScheme.surface),
+                    selectedIndex = state.selectedPage,
+                    pagerState = state.pagerState,
                     onSelection = state::animateToPage,
                 )
             }
