@@ -1,6 +1,16 @@
 package com.functy.fewards.data.repository
 
+enum class ThemeEngine(val label: String) {
+    MIUIX("Miuix"), COUI("COUI");
+
+    companion object {
+        const val KEY = "theme_engine"
+        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: MIUIX
+    }
+}
+
 interface SettingsRepository {
+    var themeEngine: ThemeEngine
     // 界面
     var themeMode: Int
     var miuixMonet: Boolean

@@ -1,5 +1,6 @@
 package com.functy.fewards.ui.theme
 
+import com.functy.fewards.data.repository.ThemeEngine
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -43,6 +44,7 @@ enum class ColorMode(val value: Int) {
 }
 
 data class AppSettings(
+    val engine: ThemeEngine,
     val colorMode: ColorMode,
     val keyColor: Int,
     val paletteStyle: PaletteStyle,
@@ -90,7 +92,7 @@ object ThemeController {
             ColorSpec.SpecVersion.SPEC_2025
         }
 
-        return AppSettings(colorMode, keyColor, paletteStyle, colorSpec)
+        return AppSettings(repo.themeEngine, colorMode, keyColor, paletteStyle, colorSpec)
     }
 }
 
@@ -114,6 +116,8 @@ fun isInDarkTheme(): Boolean {
         else -> isSystemInDarkTheme()  // Follow system (0 or default)
     }
 }
+
+internal val LocalThemeEngine = staticCompositionLocalOf { ThemeEngine.MIUIX }
 
 val LocalColorMode = staticCompositionLocalOf { 0 }
 

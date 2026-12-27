@@ -28,11 +28,10 @@ import com.functy.fewards.R
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import com.functy.fewards.ui.component.ThemeTabs
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import com.functy.fewards.ui.component.ThemeButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -40,7 +39,7 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 /**
  * 「添加账号」弹窗（米游社 / WorkBuddy 共用同一套控件）。
  *
- * 弹窗内用 TabRowWithContour 切换登录方式：
+ * 弹窗内用 ThemeTabs 切换登录方式：
  *  - 主 Tab：显示二维码（[qrContent] 为空时显示加载圈），带复制链接 / 浏览器打开 / 重新获取；
  *    传了 [primaryContent] 时改为渲染它（Bing 用内嵌 WebView 走 OAuth 授权，没有二维码）；
  *  - 凭据 Tab：一个输入框 + 导入按钮（米游社 = Cookie，WorkBuddy = Access Token，Bing = refresh_token）。
@@ -87,7 +86,7 @@ fun AddAccountDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TabRowWithContour(
+                ThemeTabs(
                     tabs = tabs,
                     selectedTabIndex = selectedTab,
                     onTabSelected = onTabSelected,
@@ -113,7 +112,7 @@ fun AddAccountDialog(
                 }
 
                 Spacer(Modifier.height(14.dp))
-                TextButton(
+                ThemeButton(
                     text = stringResource(R.string.cancel),
                     onClick = onDismissRequest,
                     modifier = Modifier.fillMaxWidth(),
@@ -166,10 +165,10 @@ private fun QrFooter(
 
         if (canRetry) {
             Spacer(Modifier.height(8.dp))
-            TextButton(
+            ThemeButton(
                 text = stringResource(R.string.qr_retry),
                 onClick = onRetry,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                primary = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -197,10 +196,10 @@ private fun CredentialSection(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))
-        TextButton(
+        ThemeButton(
             text = action,
             onClick = onImport,
-            colors = ButtonDefaults.textButtonColorsPrimary(),
+            primary = true,
         )
     }
 }

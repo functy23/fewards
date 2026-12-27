@@ -11,9 +11,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsControllerCompat
+import com.functy.fewards.data.repository.ThemeEngine
+import com.itos.coui.theme.CouiPresets
+import com.itos.coui.theme.CouiTheme
 import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.hct.Hct
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -78,7 +83,19 @@ fun MiuixFewardsTheme(
     // 明暗 / 取色切换时给整套颜色角色插值（见 AnimatedThemeColors.kt）。
     // 用 colors 重载下发：库会把它按值拷进自己的 Colors 实例（不持有引用），
     // 插值期间每帧换一套新颜色即可；stable 期 animateColorAsState 不产生每帧工作。
-    val targetColors = controller.currentColors()
+    val base = controller.currentColors()
+    val useCoui = appSettings.engine == ThemeEngine.COUI
+    val preset = if (darkTheme) CouiPresets.Dark else CouiPresets.Light
+    // 共享导航和弹窗仍读取 Miuix 颜色角色。原生模式用 COUI 的页面、卡片和强调色。
+    val targetColors = if (useCoui && !appSettings.colorMode.isMonet) {
+        base.copy(
+            primary = preset.accent, onPrimary = preset.onAccent,
+            surface = preset.background, onSurface = preset.onSurface,
+            background = preset.surface, onBackground = preset.onSurface,
+            surfaceVariant = preset.surface, onSurfaceVariantSummary = preset.onSurfaceVariant,
+            dividerLine = preset.outlineVariant,
+        )
+    } else base
     val animatedColors = animateThemeColors(targetColors)
 
     MiuixTheme(
@@ -86,11 +103,29 @@ fun MiuixFewardsTheme(
         content = {
             SystemBarsAppearance(surface = animatedColors.surface)
             CompositionLocalProvider(
+                LocalThemeEngine provides appSettings.engine,
                 LocalThemeTargetColors provides targetColors,
                 // colors 重载不像 controller 重载那样自带 LocalContentColor，需要自己补。
                 LocalContentColor provides MiuixTheme.colorScheme.onBackground,
             ) {
-                content()
+                // 固定组合层级，切换引擎时保留导航栈和页面滚动位置。
+                val colors = if (useCoui && appSettings.colorMode.isMonet) {
+                    // COUI 实色按钮与复选框使用白色前景，避免直接配上深色模式的浅色主色。
+                    val fill = remember(targetColors.primary, darkTheme) {
+                        val hct = Hct.fromInt(targetColors.primary.toArgb())
+                        Color(Hct.from(hct.hue, hct.chroma, if (darkTheme) 49.0 else 45.0).toInt())
+                    }
+                    preset.copy(
+                        accent = animatedColors.primary, onAccent = animatedColors.onPrimary,
+                        accentOnSurface = animatedColors.primary, checkboxAccent = fill,
+                        controlAccentOverride = fill,
+                        background = animatedColors.surface, surface = animatedColors.surfaceVariant,
+                        card = animatedColors.surfaceVariant, container = animatedColors.surfaceContainer,
+                        onSurface = animatedColors.onSurface, onSurfaceVariant = animatedColors.onSurfaceVariantSummary,
+                        outlineVariant = animatedColors.dividerLine,
+                    )
+                } else preset
+                CouiTheme(darkTheme = darkTheme, colorScheme = colors, content = content)
             }
         }
     )

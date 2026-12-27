@@ -14,9 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.functy.fewards.R
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import com.functy.fewards.ui.component.ThemeButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -60,13 +59,13 @@ fun ScaleDialog(
                 },
             )
             Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
+                ThemeButton(
                     text = stringResource(android.R.string.cancel),
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(20.dp))
-                TextButton(
+                ThemeButton(
                     text = stringResource(android.R.string.ok),
                     onClick = {
                         val parsed = text.toIntOrNull()
@@ -75,7 +74,7 @@ fun ScaleDialog(
                         onDismissRequest()
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    primary = true,
                 )
             }
         }

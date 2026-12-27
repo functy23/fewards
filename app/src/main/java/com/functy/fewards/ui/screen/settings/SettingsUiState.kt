@@ -1,11 +1,13 @@
 package com.functy.fewards.ui.screen.settings
 
+import com.functy.fewards.data.repository.ThemeEngine
 import androidx.compose.runtime.Immutable
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 
 @Immutable
 data class SettingsUiState(
+    val themeEngine: ThemeEngine = ThemeEngine.MIUIX,
     val themeMode: Int = 0,
     val miuixMonet: Boolean = false,
     val keyColor: Int = 0,

@@ -59,11 +59,10 @@ import com.functy.fewards.ui.viewmodel.ConfigTransferViewModel
 import com.functy.fewards.ui.theme.LocalEnableBlur
 import com.functy.fewards.ui.util.BlurredBar
 import com.functy.fewards.ui.util.rememberBlurBackdrop
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import com.functy.fewards.ui.component.ThemeButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +78,7 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.functy.fewards.ui.component.ThemeSwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -183,7 +182,7 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_mhy_master),
                             summary = stringResource(id = R.string.settings_mhy_master_summary),
                             startAction = {
@@ -203,7 +202,7 @@ fun SettingPagerMiuix(
                             exit = fadeOut() + shrinkVertically(),
                         ) {
                             Column {
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_mhy_game_sign),
                             summary = stringResource(id = R.string.settings_mhy_game_sign_summary),
                             startAction = {
@@ -217,7 +216,7 @@ fun SettingPagerMiuix(
                             checked = uiState.mhyGameSign,
                             onCheckedChange = actions.onSetMhyGameSign
                         )
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_mhy_bbs_sign),
                             summary = stringResource(id = R.string.settings_mhy_bbs_sign_summary),
                             startAction = {
@@ -231,7 +230,7 @@ fun SettingPagerMiuix(
                             checked = uiState.mhyBbsSign,
                             onCheckedChange = actions.onSetMhyBbsSign
                         )
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_mhy_read),
                             summary = stringResource(id = R.string.settings_mhy_read_summary),
                             startAction = {
@@ -245,7 +244,7 @@ fun SettingPagerMiuix(
                             checked = uiState.mhyRead,
                             onCheckedChange = actions.onSetMhyRead
                         )
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_mhy_like),
                             summary = stringResource(id = R.string.settings_mhy_like_summary),
                             startAction = {
@@ -264,7 +263,7 @@ fun SettingPagerMiuix(
                             enter = fadeIn() + expandVertically(),
                             exit = fadeOut() + shrinkVertically(),
                         ) {
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_mhy_cancel_like),
                             startAction = {
                                 Icon(
@@ -278,7 +277,7 @@ fun SettingPagerMiuix(
                             onCheckedChange = actions.onSetMhyCancelLike
                         )
                         }
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_mhy_share),
                             startAction = {
                                 Icon(
@@ -327,7 +326,7 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_wb_master),
                             summary = stringResource(id = R.string.settings_wb_master_summary),
                             startAction = {
@@ -349,7 +348,7 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_bing_master),
                             summary = stringResource(id = R.string.settings_bing_master_summary),
                             startAction = {
@@ -369,7 +368,7 @@ fun SettingPagerMiuix(
                             exit = fadeOut() + shrinkVertically(),
                         ) {
                             Column {
-                                SwitchPreference(
+                                ThemeSwitchPreference(
                                     title = stringResource(id = R.string.settings_bing_app_checkin),
                                     summary = stringResource(id = R.string.settings_bing_app_checkin_summary),
                                     startAction = {
@@ -393,7 +392,7 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_notification),
                             summary = stringResource(id = R.string.settings_notification_summary),
                             startAction = {
@@ -447,7 +446,7 @@ fun SettingPagerMiuix(
                                 },
                             )
                         }
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_overview_auto),
                             summary = stringResource(id = R.string.settings_overview_auto_summary),
                             startAction = {
@@ -520,7 +519,7 @@ fun SettingPagerMiuix(
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            TextButton(
+                            ThemeButton(
                                 text = "导出配置",
                                 onClick = {
                                     dismissInput()
@@ -529,13 +528,13 @@ fun SettingPagerMiuix(
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(12.dp))
-                            TextButton(
+                            ThemeButton(
                                 text = "从剪贴板导入",
                                 onClick = {
                                     dismissInput()
                                     transferViewModel.importFromClipboard()
                                 },
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                primary = true,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -550,14 +549,14 @@ fun SettingPagerMiuix(
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(12.dp))
-                            TextButton(
+                            ThemeButton(
                                 text = "导入",
                                 onClick = {
                                     transferViewModel.importFromText(importText)
                                     importText = ""
                                     dismissInput()
                                 },
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                primary = true,
                             )
                         }
                     }
@@ -622,19 +621,19 @@ private fun OverviewHoldCustomDialog(
                 },
             )
             Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
+                ThemeButton(
                     text = stringResource(R.string.cancel),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(20.dp))
-                TextButton(
+                ThemeButton(
                     text = stringResource(R.string.ok),
                     onClick = {
                         text.toFloatOrNull()?.let { onConfirm(it) } ?: onDismiss()
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    primary = true,
                 )
             }
         },

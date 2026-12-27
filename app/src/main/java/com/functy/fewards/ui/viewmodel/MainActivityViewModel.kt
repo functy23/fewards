@@ -1,5 +1,6 @@
 package com.functy.fewards.ui.viewmodel
 
+import com.functy.fewards.data.repository.ThemeEngine
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.lifecycle.SavedStateHandle
@@ -54,6 +55,7 @@ class MainActivityViewModel(
 
     private companion object {
         val observedKeys = setOf(
+            ThemeEngine.KEY,
             "color_mode",
             "key_color",
             "color_style",

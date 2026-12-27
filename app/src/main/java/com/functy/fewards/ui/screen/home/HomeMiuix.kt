@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -52,15 +51,14 @@ import com.functy.fewards.ui.theme.isInDarkTheme
 import com.functy.fewards.ui.theme.themeTransitionSpec
 import com.functy.fewards.ui.viewmodel.TaskRunner
 import com.functy.fewards.ui.viewmodel.TaskViewModel
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Checkbox
+import com.functy.fewards.ui.component.ThemeCheckbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import com.functy.fewards.ui.component.ThemeButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -413,11 +411,7 @@ private fun PickerRow(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.weight(1f))
-        Checkbox(
-            state = androidx.compose.ui.state.ToggleableState(checked),
-            onClick = { onCheckedChange(!checked) },
-            modifier = Modifier.scale(0.85f),
-        )
+        ThemeCheckbox(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -447,14 +441,14 @@ private fun ExecuteCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(10.dp))
-            TextButton(
+            ThemeButton(
                 text = stringResource(if (running) R.string.home_running else R.string.home_start_execute),
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onRun(wbChecked, mhyChecked, bingChecked)
                 },
                 enabled = enabled,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                primary = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

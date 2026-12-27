@@ -11,6 +11,7 @@ navigation3 = "1.1.7"
 navigationevent = "1.1.2"
 material3 = "1.5.0-alpha27"
 materialKolor = "5.0.1"
+coui = "17.0.2"
 miuix = "0.9.3"
 miuixNav = "0.9.4-rc01"
 okhttp = "5.5.0"
@@ -28,6 +29,7 @@ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 
 [libraries]
+coui = { module = "io.github.itoseo:coui", version.ref = "coui" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "core-splashscreen" }
 

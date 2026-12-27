@@ -1,5 +1,6 @@
 package com.functy.fewards.ui.screen.colorpalette
 
+import com.functy.fewards.data.repository.ThemeEngine
 import androidx.compose.runtime.Immutable
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -17,6 +18,7 @@ data class ColorPaletteUiState(
 @Immutable
 data class ColorPaletteScreenActions(
     val onBack: () -> Unit,
+    val onSetThemeEngine: (ThemeEngine) -> Unit,
     val onSetThemeMode: (Int) -> Unit,
     val onSetMiuixMonet: (Boolean) -> Unit,
     val onSetKeyColor: (Int) -> Unit,

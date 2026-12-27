@@ -14,6 +14,10 @@ class SettingsRepositoryImpl : SettingsRepository {
         fewardsApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
     }
 
+    override var themeEngine: ThemeEngine
+        get() = ThemeEngine.fromName(prefs.getString(ThemeEngine.KEY, null))
+        set(value) = prefs.edit { putString(ThemeEngine.KEY, value.name) }
+
     override var themeMode: Int
         get() = prefs.getInt("color_mode", 0)
         set(value) = prefs.edit { putInt("color_mode", value) }

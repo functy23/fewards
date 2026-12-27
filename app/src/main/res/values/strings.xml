@@ -76,7 +76,8 @@
 
     <!-- 设置 -->
     <string name="settings_theme">主题</string>
-    <string name="settings_theme_summary">选择应用主题模式。</string>
+    <string name="settings_theme_summary">选择主题引擎、深浅色和动态配色。</string>
+    <string name="settings_theme_engine">主题引擎</string>
     <string name="settings_theme_mode_system">跟随系统</string>
     <string name="settings_theme_mode_light">浅色</string>
     <string name="settings_theme_mode_dark">深色</string>

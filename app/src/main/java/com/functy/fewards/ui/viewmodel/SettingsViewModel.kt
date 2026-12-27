@@ -1,5 +1,6 @@
 package com.functy.fewards.ui.viewmodel
 
+import com.functy.fewards.data.repository.ThemeEngine
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.functy.fewards.data.repository.SettingsRepository
@@ -27,6 +28,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
+                    themeEngine = repo.themeEngine,
                     themeMode = repo.themeMode,
                     miuixMonet = repo.miuixMonet,
                     keyColor = repo.keyColor,
@@ -60,6 +62,11 @@ class SettingsViewModel(
     }
 
     // ==================== 界面 ====================
+
+    fun setThemeEngine(engine: ThemeEngine) {
+        repo.themeEngine = engine
+        _uiState.update { it.copy(themeEngine = engine) }
+    }
 
     fun setThemeMode(mode: Int) {
         val effectiveMode = if (_uiState.value.miuixMonet) {

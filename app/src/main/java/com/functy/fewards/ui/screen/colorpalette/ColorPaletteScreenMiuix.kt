@@ -1,5 +1,6 @@
 package com.functy.fewards.ui.screen.colorpalette
 
+import com.functy.fewards.data.repository.ThemeEngine
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
@@ -75,13 +76,13 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import com.functy.fewards.ui.component.ThemeTabs
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.functy.fewards.ui.component.ThemeSwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowSpinnerPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -187,7 +188,16 @@ fun ColorPaletteScreenMiuix(
                 }
                 item {
                     Spacer(modifier = Modifier.height(12.dp))
-                    TabRowWithContour(
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        WindowSpinnerPreference(
+                            title = stringResource(R.string.settings_theme_engine),
+                            items = ThemeEngine.entries.map { DropdownItem(title = it.label) },
+                            selectedIndex = ThemeEngine.entries.indexOf(uiState.themeEngine),
+                            onSelectedIndexChange = { actions.onSetThemeEngine(ThemeEngine.entries[it]) },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ThemeTabs(
                         tabs = listOf(
                             stringResource(id = R.string.settings_theme_mode_system),
                             stringResource(id = R.string.settings_theme_mode_light),
@@ -205,7 +215,7 @@ fun ColorPaletteScreenMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_monet),
                             startAction = {
                                 Icon(
@@ -313,7 +323,7 @@ fun ColorPaletteScreenMiuix(
                             .fillMaxWidth(),
                     ) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            SwitchPreference(
+                            ThemeSwitchPreference(
                                 title = stringResource(id = R.string.settings_enable_blur),
                                 summary = stringResource(id = R.string.settings_enable_blur_summary),
                                 startAction = {
@@ -330,7 +340,7 @@ fun ColorPaletteScreenMiuix(
                                 }
                             )
                         }
-                        SwitchPreference(
+                        ThemeSwitchPreference(
                             title = stringResource(id = R.string.settings_floating_bottom_bar),
                             summary = stringResource(id = R.string.settings_floating_bottom_bar_summary),
                             startAction = {
@@ -347,7 +357,7 @@ fun ColorPaletteScreenMiuix(
                             }
                         )
                         AnimatedVisibility(visible = uiState.enableFloatingBottomBar && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            SwitchPreference(
+                            ThemeSwitchPreference(
                                 title = stringResource(id = R.string.settings_enable_glass),
                                 summary = stringResource(id = R.string.settings_enable_glass_summary),
                                 startAction = {

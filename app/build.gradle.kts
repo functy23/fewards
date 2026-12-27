@@ -14,7 +14,7 @@ val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"]
 
 android {
     namespace = "com.functy.fewards"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "com.functy.fewards"
@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
 
+    implementation(libs.coui)
     implementation(libs.miuix.ui)
     implementation(libs.miuix.icons)
     implementation(libs.miuix.preference)
