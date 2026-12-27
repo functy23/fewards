@@ -187,7 +187,7 @@ object TaskRunner {
                         if (fixed != acc) accounts.addMihoyoAccount(fixed)
                         fixed
                     }
-                    val engine = MihoyoEngine(api, repo, healed)
+                    val engine = MihoyoEngine(api, repo, healed) { accounts.addMihoyoAccount(it) }
                     val ok = engine.runAll()
                     if (ok) accounts.markDoneToday("mhy")
                     _state.value = _state.value.copy(

@@ -1,5 +1,6 @@
 package com.functy.fewards.core.mihoyo
 
+import com.functy.fewards.data.repository.AccountRepository
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,5 +50,15 @@ class MihoyoOutcomeTest {
     fun bbsIdleWhenCanGetPointsZero() {
         assertTrue(MihoyoEngine.isBbsIdle(0))
         assertFalse(MihoyoEngine.isBbsIdle(1))
+    }
+
+    @Test
+    fun refreshBeforeRunNeedsStoken() {
+        val withStoken = AccountRepository.MihoyoAccount(
+            id = "1", nickname = "n", stoken = "v2_st", stuid = "10001", mid = "m", cookie = "ltuid=10001"
+        )
+        val noStoken = withStoken.copy(stoken = "", cookie = "ltuid=10001; ltoken_v2=v2_lt")
+        assertTrue(MihoyoEngine.shouldRefreshBeforeRun(withStoken))
+        assertFalse(MihoyoEngine.shouldRefreshBeforeRun(noStoken))
     }
 }

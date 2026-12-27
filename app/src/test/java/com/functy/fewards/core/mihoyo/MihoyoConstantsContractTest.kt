@@ -34,6 +34,25 @@ class MihoyoConstantsContractTest {
     }
 
     @Test
+    fun lunaEndpointsArePerGameAndCarrySigngameHeader() {
+        val signgames = mapOf(
+            "genshin" to "hk4e",
+            "starrail" to "hkrpg",
+            "zzz" to "zzz",
+            "honkai3rd" to "bh3",
+            "tears" to "nxx",
+            "honkai2" to "bh2",
+        )
+        signgames.forEach { (key, signgame) ->
+            val game = MihoyoConstants.GAMES.getValue(key)
+            assertTrue("$key home", game.homeUrl.contains("/event/luna/$signgame/home?lang=zh-cn"))
+            assertTrue("$key info", game.infoUrl.contains("/event/luna/$signgame/info?lang=zh-cn"))
+            assertTrue("$key sign", game.signUrl.endsWith("/event/luna/$signgame/sign"))
+            assertEquals("$key x-rpc-signgame", signgame, game.extraHeaders["x-rpc-signgame"])
+        }
+    }
+
+    @Test
     fun cookieRefreshUsesLegacySTokenPath() {
         assertTrue(MihoyoConstants.STOKEN_COOKIE_URL.contains("getCookieAccountInfoBySToken"))
         assertTrue(MihoyoConstants.COOKIE_TOKEN_BY_STOKEN_URL.contains("getCookieAccountInfoBySToken"))

@@ -22,6 +22,7 @@ class MihoyoEngine(
     private val api: MihoyoApi,
     private val settings: SettingsRepository,
     private val accounts: List<AccountRepository.MihoyoAccount>,
+    private val onAccountUpdated: (AccountRepository.MihoyoAccount) -> Unit = {},
 ) {
 
     companion object {
@@ -39,6 +40,13 @@ class MihoyoEngine(
         fun isCaptcha(retcode: Int): Boolean = retcode == MihoyoConstants.RET_CAPTCHA
 
         fun isBbsIdle(canGetPoints: Int): Boolean = canGetPoints == 0
+
+        /**
+         * cookie_token_v2 只有 48 小时有效期。只要账号还有 stoken，每轮签到前都必须先换票，
+         * 不能等接口回 -100 再补（查角色接口对过期 cookie_token 可能照常放行）。
+         */
+        fun shouldRefreshBeforeRun(account: AccountRepository.MihoyoAccount): Boolean =
+            MihoyoApi.stokenOf(account).isNotEmpty()
     }
 
     private fun emit(message: String) = AppLog.i("MHY", message)
@@ -48,6 +56,15 @@ class MihoyoEngine(
 
     private suspend fun sleep() {
         delay(Random.nextLong(1000, 3000))
+    }
+
+    /** 用 SToken 换 V2 网页凭据并回写账号；换票失败返回 null（绝不拿空字段覆盖旧凭据）。 */
+    private suspend fun renewCookie(account: AccountRepository.MihoyoAccount): AccountRepository.MihoyoAccount? {
+        val newCookie = api.refreshCookieToken(account) ?: return null
+        if (newCookie == account.cookie) return account
+        val updated = account.copy(cookie = newCookie)
+        onAccountUpdated(updated)
+        return updated
     }
 
     // ==================== 请求头 ====================
@@ -117,14 +134,21 @@ class MihoyoEngine(
 
     private suspend fun runAccount(account: AccountRepository.MihoyoAccount): Boolean {
         var ok = true
-        val deviceId = MihoyoApi.deviceIdOf(account)
-        val deviceFp = MihoyoApi.deviceFpOf(account)
+        var current = account
+        // cookie_token_v2 只有 48 小时有效期（ltoken_v2 同批轮换）。每轮签到前先用 SToken 换一次，
+        // 不能等接口 -100 再修：查角色接口对过期 cookie_token 可能照常放行。
+        if (shouldRefreshBeforeRun(account)) {
+            val renewed = renewCookie(account)
+            if (renewed != null) current = renewed
+        }
+        val deviceId = MihoyoApi.deviceIdOf(current)
+        val deviceFp = MihoyoApi.deviceFpOf(current)
 
         if (settings.mhyGameSign) {
-            if (!runGameSign(account, deviceId)) ok = false
+            if (!runGameSign(current, deviceId)) ok = false
         }
         if (settings.mhyBbsSign || settings.mhyRead || settings.mhyLike || settings.mhyShare) {
-            if (!runBbsTasks(account, deviceId, deviceFp)) ok = false
+            if (!runBbsTasks(current, deviceId, deviceFp)) ok = false
         }
         return ok
     }
@@ -154,7 +178,7 @@ class MihoyoEngine(
         retried: Boolean = false,
     ): Boolean {
         if (!MihoyoApi.hasLToken(account.cookie)) {
-            emit("${game.name} 登录凭据缺少 ltoken；米游社已停用 SToken 换票，请到账号页重新扫码登录")
+            emit("${game.name} 登录凭据缺少 ltoken；请到账号页重新用 App 通道扫码登录")
             return false
         }
         emit("正在获取${game.name}绑定角色")
@@ -164,11 +188,11 @@ class MihoyoEngine(
             params = mapOf("game_biz" to game.gameBiz)
         ).let { data ->
             if (data.optInt("retcode") == MihoyoConstants.RET_COOKIE_EXPIRED && !retried && MihoyoApi.stokenOf(account).isNotEmpty()) {
-                val newCookie = api.refreshCookieToken(account)
-                if (newCookie != null) {
+                val renewed = renewCookie(account)
+                if (renewed != null) {
                     api.getJson(
                         MihoyoConstants.ACCOUNT_ROLES_URL,
-                        gameHeaders(account.copy(cookie = newCookie), game, deviceId),
+                        gameHeaders(renewed, game, deviceId),
                         params = mapOf("game_biz" to game.gameBiz)
                     )
                 } else data
@@ -185,7 +209,7 @@ class MihoyoEngine(
                 isCookieExpired(rolesRetcode) -> {
                     emit(
                         "${game.name} 获取角色失败: $message($rolesRetcode)。" +
-                            "登录凭据已失效，请到账号页重新扫码登录（网页通道）"
+                            "登录凭据已失效，请到账号页重新扫码登录（App 通道）"
                     )
                     return false
                 }
@@ -232,11 +256,11 @@ class MihoyoEngine(
             var infoData = infoData0
             if (isCookieExpired(infoData.optInt("retcode"))) {
                 // 疑似登录态问题：刷 cookie_token 后重试一次
-                val newCookie = api.refreshCookieToken(account)
-                if (newCookie != null) {
+                val renewed = renewCookie(account)
+                if (renewed != null) {
                     infoData = api.getJson(
                         game.infoUrl,
-                        gameHeaders(account.copy(cookie = newCookie), game, deviceId),
+                        gameHeaders(renewed, game, deviceId),
                         params = mapOf(
                             "act_id" to game.actId,
                             "region" to region,
@@ -275,8 +299,8 @@ class MihoyoEngine(
             )
             if (isCookieExpired(signData.optInt("retcode")) && MihoyoApi.stokenOf(account).isNotEmpty()) {
                 // -100：cookie_token 过期/失效，刷新后重试一次
-                val newCookie = api.refreshCookieToken(account)
-                if (newCookie != null) {
+                val renewed = renewCookie(account)
+                if (renewed != null) {
                     emit("$label 登录态已刷新，重试签到")
                     signData = api.postJson(
                         game.signUrl,
@@ -285,7 +309,7 @@ class MihoyoEngine(
                             .put("region", region)
                             .put("uid", uid)
                             .toString(),
-                        gameHeaders(account.copy(cookie = newCookie), game, deviceId)
+                        gameHeaders(renewed, game, deviceId)
                     )
                 }
             }
@@ -299,7 +323,7 @@ class MihoyoEngine(
                     } else if (isCookieExpired(signData.optInt("retcode"))) {
                         emit(
                             "$label 签到失败: ${signData.optString("message")}(${signData.optInt("retcode")})。" +
-                                "登录凭据已失效，请到账号页重新扫码登录（网页通道）"
+                                "登录凭据已失效，请到账号页重新扫码登录（App 通道）"
                         )
                         ok = false
                     } else {
@@ -548,10 +572,10 @@ class MihoyoEngine(
         val web = webHeaders(account, deviceId)
         var data = api.getJson(MihoyoConstants.BBS_TASKS_URL, web, params = mapOf("point_sn" to "myb"))
         if (isCookieExpired(data.optInt("retcode")) && MihoyoApi.stokenOf(account).isNotEmpty()) {
-            val newCookie = api.refreshCookieToken(account) ?: return null
+            val renewed = renewCookie(account) ?: return null
             data = api.getJson(
                 MihoyoConstants.BBS_TASKS_URL,
-                webHeaders(account.copy(cookie = newCookie), deviceId),
+                webHeaders(renewed, deviceId),
                 params = mapOf("point_sn" to "myb")
             )
         }
@@ -617,4 +641,3 @@ class MihoyoEngine(
         return posts.take(5)
     }
 }
-

@@ -14,13 +14,13 @@ object MihoyoConstants {
 
     const val ACCOUNT_ROLES_URL = "$TAKUMI_API/binding/api/getUserGameRolesByCookie"
 
-    const val GAME_HOME_URL = "$TAKUMI_API/event/luna/home?lang=zh-cn"
-    const val GAME_INFO_URL = "$TAKUMI_API/event/luna/info?lang=zh-cn"
-    const val GAME_SIGN_URL = "$TAKUMI_API/event/luna/sign"
-
-    const val ZZZ_HOME_URL = "$ZZZ_ACT_API/event/luna/zzz/home?lang=zh-cn"
-    const val ZZZ_INFO_URL = "$ZZZ_ACT_API/event/luna/zzz/info?lang=zh-cn"
-    const val ZZZ_SIGN_URL = "$ZZZ_ACT_API/event/luna/zzz/sign"
+    /**
+     * 签到接口按游戏分路径：/event/luna/<signgame>/...，并且必须带同名的 x-rpc-signgame 头。
+     * 旧的不带游戏段的 /event/luna/... 正在灰度下线，部分账号会返回 -500001。
+     */
+    private fun lunaHome(api: String, signgame: String) = "$api/event/luna/$signgame/home?lang=zh-cn"
+    private fun lunaInfo(api: String, signgame: String) = "$api/event/luna/$signgame/info?lang=zh-cn"
+    private fun lunaSign(api: String, signgame: String) = "$api/event/luna/$signgame/sign"
 
     const val BBS_TASKS_URL = "$BBS_API/apihub/wapi/getUserMissionsState"
     const val BBS_SIGN_URL = "$BBS_API/apihub/app/api/signIn"
@@ -59,27 +59,33 @@ object MihoyoConstants {
     val GAMES: Map<String, Game> = listOf(
         Game(
             "genshin", "原神", "旅行者", "hk4e_cn", "e202311201442471",
-            GAME_HOME_URL, GAME_INFO_URL, GAME_SIGN_URL, mapOf("x-rpc-signgame" to "hk4e")
+            lunaHome(TAKUMI_API, "hk4e"), lunaInfo(TAKUMI_API, "hk4e"), lunaSign(TAKUMI_API, "hk4e"),
+            mapOf("x-rpc-signgame" to "hk4e")
         ),
         Game(
             "starrail", "崩坏：星穹铁道", "开拓者", "hkrpg_cn", "e202304121516551",
-            GAME_HOME_URL, GAME_INFO_URL, GAME_SIGN_URL, emptyMap()
+            lunaHome(TAKUMI_API, "hkrpg"), lunaInfo(TAKUMI_API, "hkrpg"), lunaSign(TAKUMI_API, "hkrpg"),
+            mapOf("x-rpc-signgame" to "hkrpg")
         ),
         Game(
             "zzz", "绝区零", "绳匠", "nap_cn", "e202406242138391",
-            ZZZ_HOME_URL, ZZZ_INFO_URL, ZZZ_SIGN_URL, mapOf("x-rpc-signgame" to "zzz")
+            lunaHome(ZZZ_ACT_API, "zzz"), lunaInfo(ZZZ_ACT_API, "zzz"), lunaSign(ZZZ_ACT_API, "zzz"),
+            mapOf("x-rpc-signgame" to "zzz")
         ),
         Game(
             "honkai3rd", "崩坏3", "舰长", "bh3_cn", "e202306201626331",
-            GAME_HOME_URL, GAME_INFO_URL, GAME_SIGN_URL, emptyMap()
+            lunaHome(TAKUMI_API, "bh3"), lunaInfo(TAKUMI_API, "bh3"), lunaSign(TAKUMI_API, "bh3"),
+            mapOf("x-rpc-signgame" to "bh3")
         ),
         Game(
             "tears", "未定事件簿", "律师", "nxx_cn", "e202202251749321",
-            GAME_HOME_URL, GAME_INFO_URL, GAME_SIGN_URL, emptyMap()
+            lunaHome(TAKUMI_API, "nxx"), lunaInfo(TAKUMI_API, "nxx"), lunaSign(TAKUMI_API, "nxx"),
+            mapOf("x-rpc-signgame" to "nxx")
         ),
         Game(
             "honkai2", "崩坏学园2", "玩家", "bh2_cn", "e202203291431091",
-            GAME_HOME_URL, GAME_INFO_URL, GAME_SIGN_URL, emptyMap()
+            lunaHome(TAKUMI_API, "bh2"), lunaInfo(TAKUMI_API, "bh2"), lunaSign(TAKUMI_API, "bh2"),
+            mapOf("x-rpc-signgame" to "bh2")
         ),
     ).associateBy { it.key }
 
