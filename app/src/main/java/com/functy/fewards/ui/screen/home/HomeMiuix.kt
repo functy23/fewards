@@ -204,7 +204,7 @@ private val StatusCardUndoneColorsDark = StatusCardColors(
  * KSU StatusCard 移植：状态大卡（对号=已完成 / 错号=未完成）。
  */
 @Composable
-private fun StatusCard(
+internal fun StatusCard(
     running: Boolean,
     allDone: Boolean,
     hasAnyConfigured: Boolean,
