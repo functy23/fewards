@@ -22,6 +22,10 @@ import com.itos.coui.dialog.*
 import com.itos.coui.icon.Icon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.layout.*
+import com.itos.coui.menu.CouiMenuItem
+import com.itos.coui.menu.Menu
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.slider.Slider
@@ -37,7 +41,7 @@ internal fun CouiPalette(state: ColorPaletteUiState, a: ColorPaletteScreenAction
     CouiPage(stringResource(R.string.settings_theme), back = a.onBack) {
         PalettePreview(s.enableFloatingBottomBar, s.enableFloatingBottomBarBlur)
         Group {
-            Choice(stringResource(R.string.settings_theme_engine), ThemeEngine.entries.map { it.label },
+            PaletteMenu(stringResource(R.string.settings_theme_engine), ThemeEngine.entries.map { it.label },
                 ThemeEngine.entries.indexOf(s.themeEngine)) { a.onSetThemeEngine(ThemeEngine.entries[it]) }
         }
         Box(Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 0.dp)) {
@@ -54,16 +58,16 @@ internal fun CouiPalette(state: ColorPaletteUiState, a: ColorPaletteScreenAction
                     R.string.color_amber, R.string.color_orange, R.string.color_brown, R.string.color_blue_grey,
                     R.string.color_sakura).map { stringResource(it) }
                 val values = listOf(0) + keyColorOptions
-                Choice(stringResource(R.string.settings_key_color), names, values.indexOf(s.keyColor).coerceAtLeast(0)) {
+                PaletteMenu(stringResource(R.string.settings_key_color), names, values.indexOf(s.keyColor).coerceAtLeast(0)) {
                     a.onSetKeyColor(values[it])
                 }
                 if (s.keyColor != 0) {
                     val styles = PaletteStyle.entries.map { it.name }
                     val specs = ColorSpec.SpecVersion.entries.map { it.name }
-                    Choice(stringResource(R.string.settings_color_style), styles, styles.indexOf(state.currentPaletteStyle.name)) {
+                    PaletteMenu(stringResource(R.string.settings_color_style), styles, styles.indexOf(state.currentPaletteStyle.name)) {
                         a.onSetColorStyle(styles[it])
                     }
-                    Choice(stringResource(R.string.settings_color_spec), specs, specs.indexOf(state.currentColorSpec.name)) {
+                    PaletteMenu(stringResource(R.string.settings_color_spec), specs, specs.indexOf(state.currentColorSpec.name)) {
                         a.onSetColorSpec(specs[it])
                     }
                 }
@@ -81,7 +85,7 @@ internal fun CouiPalette(state: ColorPaletteUiState, a: ColorPaletteScreenAction
             }
         }
         Group {
-            Choice(stringResource(R.string.settings_back_animation), listOf(R.string.back_anim_none, R.string.back_anim_miux,
+            PaletteMenu(stringResource(R.string.settings_back_animation), listOf(R.string.back_anim_none, R.string.back_anim_miux,
                 R.string.back_anim_aosp, R.string.back_anim_scale, R.string.back_anim_classic).map { stringResource(it) },
                 s.predictiveBackAnimation.coerceIn(0, 4), select = a.onSetPredictiveBackAnimation)
             Divider()
@@ -97,6 +101,36 @@ internal fun CouiPalette(state: ColorPaletteUiState, a: ColorPaletteScreenAction
                 a.onSetPageScale(it.coerceIn(80f, 110f) / 100f)
             }
         }
+    }
+}
+
+@Composable
+private fun PaletteMenu(title: String, options: List<String>, index: Int, select: (Int) -> Unit) {
+    val anchor = rememberCouiMenuAnchor()
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Item(
+            modifier = Modifier.couiMenuAnchor(anchor),
+            title = { Label(title) },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label(options[index], secondary = true)
+                    Icon(Modifier.size(20.dp), imageVector = CouiIcons.Outlined.Popup, contentDescription = null)
+                }
+            },
+            onClick = { anchor.open { expanded = true } },
+        )
+        Menu(
+            anchor = anchor,
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            items = options.mapIndexed { i, label -> CouiMenuItem(i, label, selected = i == index) },
+            showSelectionCheckmark = false,
+            onItemClick = {
+                expanded = false
+                select(it.value)
+            },
+        )
     }
 }
 
