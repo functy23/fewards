@@ -1,5 +1,8 @@
 @file:Suppress("UnstableApiUsage")
 
+import java.security.KeyStore
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.agp.app)
     alias(libs.plugins.compose.compiler)
@@ -11,6 +14,26 @@ val androidMinSdkVersion = rootProject.extra["androidMinSdkVersion"] as Int
 val androidTargetSdkVersion = rootProject.extra["androidTargetSdkVersion"] as Int
 val androidSourceCompatibility = rootProject.extra["androidSourceCompatibility"] as JavaVersion
 val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"] as JavaVersion
+
+// Keep the certificate used by build 5000001. Never fall back to a regenerated debug key.
+val signingDir = file(System.getProperty("user.home") + "/.android/fewards")
+val releaseKey = signingDir.resolve("release.p12")
+val releasePassword = signingDir.resolve("password").takeIf { it.isFile }?.readText()?.trim()
+val verifyReleaseKey = tasks.register("verifyReleaseKey") {
+    val password = releasePassword
+    val keyFile = releaseKey
+    doLast {
+        check(keyFile.isFile && !password.isNullOrBlank()) { "请恢复 ~/.android/fewards 下的 release.p12 和 password" }
+        val store = KeyStore.getInstance("PKCS12")
+        keyFile.inputStream().use { store.load(it, password.toCharArray()) }
+        val cert = checkNotNull(store.getCertificate("fewards"))
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
+        check(sha256 == "581550221c687a0d6f853c4bc4a9121c3fee693c13516073c2bb2b50b163d903") {
+            "Fewards 发布证书不匹配，已停止打包"
+        }
+    }
+}
+tasks.matching { it.name == "validateSigningRelease" }.configureEach { dependsOn(verifyReleaseKey) }
 
 android {
     namespace = "com.functy.fewards"
@@ -35,10 +58,20 @@ android {
         }
     }
 
+    signingConfigs {
+        create("fewards") {
+            storeFile = releaseKey
+            storePassword = releasePassword
+            keyAlias = "fewards"
+            keyPassword = releasePassword
+            storeType = "PKCS12"
+        }
+    }
+
     buildTypes {
         release {
             optimization.enable = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fewards")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
